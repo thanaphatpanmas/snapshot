@@ -23,6 +23,14 @@ static class SelfTests
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool ShowWindow(IntPtr windowHandle, int command);
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr windowHandle, IntPtr deviceContext, int flags);
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmFlush();
+
+    const int PrintWindowRenderFullContent = 2;
+
     [STAThread]
     static int Main()
     {
@@ -40,6 +48,8 @@ static class SelfTests
         Run("Shutter sound", TestShutterSound);
         Run("OCR", TestOcr);
         Run("Update check", TestUpdateChecker);
+        Run("Recent captures", TestRecentCaptures);
+        Run("Theme", TestTheme);
         Run("Rendered forms", TestRenderedForms);
 
         Console.WriteLine();
@@ -350,28 +360,83 @@ static class SelfTests
         Check(UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"https://example.com/x\"}") == null, "ignores a page outside this repository");
     }
 
+    static void TestRecentCaptures()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "snapshot-recent-test.txt");
+        File.Delete(path);
+        try
+        {
+            for (int index = 0; index < RecentCaptures.MaxEntries + 5; index++)
+            {
+                int captured = index;
+                RecentCaptures.Update(path, entries => entries.Insert(0, "C:\\shots\\" + captured + ".png"));
+            }
+            List<string> loaded = RecentCaptures.Load(path);
+            Check(loaded.Count == RecentCaptures.MaxEntries, "keeps at most " + RecentCaptures.MaxEntries + " entries (" + loaded.Count + ")");
+            Check(loaded[0].EndsWith("\\" + (RecentCaptures.MaxEntries + 4) + ".png"), "newest entry comes first");
+
+            RecentCaptures.Update(path, entries => entries.Insert(0, loaded[5].ToUpperInvariant()));
+            Check(RecentCaptures.Load(path).Count(entry => entry.Equals(loaded[5], StringComparison.OrdinalIgnoreCase)) == 1, "a re-added path is not duplicated");
+            Check(RecentCaptures.Load(path + ".missing").Count == 0, "a missing file is an empty list");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    static void TestTheme()
+    {
+        byte[] palette = new byte[32];
+        for (int index = 0; index < 8; index++) { palette[index * 4] = (byte)(index * 10); palette[index * 4 + 1] = 1; palette[index * 4 + 2] = 2; }
+        Check(Theme.AccentFromPalette(palette, true).R == 10 && Theme.AccentFromPalette(palette, false).R == 40, "dark uses a light accent shade, light uses a dark one");
+        Check(Theme.AccentFromPalette(null, false).ToArgb() != 0, "falls back to a default accent");
+        string[] glyphs = typeof(Glyphs).GetFields(BindingFlags.Public | BindingFlags.Static).Where(field => field.IsLiteral).Select(field => (string)field.GetValue(null)).ToArray();
+        Check(glyphs.All(glyph => glyph.Length == 1 && glyph[0] >= '\uE000' && glyph[0] <= '\uF8FF'), "every glyph is a single icon-font code point");
+    }
+
     static void TestRenderedForms()
     {
         Loc.Language = "en";
         AppSettings settings = AppSettings.CreateDefault();
-
-        using (var settingsForm = new SettingsForm(settings))
+        foreach (bool isDark in new[] { false, true })
         {
-            RenderTabs(settingsForm, "settings-en");
+            Theme.Override(isDark);
+            string theme = isDark ? "dark" : "light";
+            foreach (string language in new[] { "en", "th" })
+            {
+                Loc.Language = language;
+                using (var home = new HomeForm(new FakeHomeHost(settings)))
+                {
+                    foreach (HomePage page in Enum.GetValues(typeof(HomePage)))
+                    {
+                        home.ShowPage(page);
+                        RenderForm(home, "home-" + page.ToString().ToLowerInvariant() + "-" + language + "-" + theme);
+                        if (page == HomePage.Settings) RenderScrolled(home, "home-settings-" + language + "-" + theme);
+                    }
+                }
+            }
         }
-        Loc.Language = "th";
-        using (var settingsForm = new SettingsForm(settings))
-        {
-            RenderTabs(settingsForm, "settings-th");
-        }
+        Theme.Override(false);
         Loc.Language = "en";
 
         string imagePath = Path.Combine(OutputFolder, "sample.png");
         using (Bitmap sample = BuildSampleScreenshot(900, 540))
         {
             sample.Save(imagePath);
-            using (var editor = new MarkupEditorForm(imagePath, settings))
-                RenderForm(editor, "markup-editor");
+            foreach (bool isDark in new[] { false, true })
+            {
+                Theme.Override(isDark);
+                using (var editor = new MarkupEditorForm(imagePath, settings))
+                    RenderForm(editor, "markup-editor-" + (isDark ? "dark" : "light"));
+                using (var prompt = new TextPromptForm())
+                    RenderForm(prompt, "text-prompt-" + (isDark ? "dark" : "light"));
+                using (var menu = CaptureFileActions.BuildMenu(imagePath, settings, delegate { }))
+                    RenderMenu(menu, "menu-" + (isDark ? "dark" : "light"));
+                using (ContextMenuStrip trayMenu = BuildTrayLikeMenu(settings))
+                    RenderMenu(trayMenu, "menu-tray-" + (isDark ? "dark" : "light"));
+            }
+            Theme.Override(false);
 
             using (var thumbnail = new ThumbnailForm(imagePath, sample, false, settings))
                 RenderForm(thumbnail, "thumbnail-image");
@@ -390,14 +455,68 @@ static class SelfTests
         Check(true, "forms rendered to " + OutputFolder);
     }
 
-    static void RenderTabs(SettingsForm form, string name)
+    // The settings page is taller than the window; render each screenful.
+    static void RenderScrolled(HomeForm home, string name)
     {
-        var tabs = form.Controls.OfType<TabControl>().Single();
-        for (int index = 0; index < tabs.TabPages.Count; index++)
+        var page = FindControl<SettingsPage>(home);
+        int screen = 1;
+        while (page.VerticalScroll.Value + page.ClientSize.Height < page.DisplayRectangle.Height && screen < 6)
         {
-            tabs.SelectedIndex = index;
-            RenderForm(form, name + "-tab" + (index + 1));
+            page.AutoScrollPosition = new Point(0, page.ClientSize.Height * screen);
+            screen++;
+            RenderForm(home, name + "-" + screen);
         }
+    }
+
+    static T FindControl<T>(Control parent) where T : Control
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child is T) return (T)child;
+            T found = FindControl<T>(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static void RenderMenu(ContextMenuStrip menu, string name)
+    {
+        menu.Show(new Point(OffScreenCoordinate, OffScreenCoordinate));
+        Application.DoEvents();
+        using (var bitmap = new Bitmap(menu.Width, menu.Height))
+        {
+            menu.DrawToBitmap(bitmap, new Rectangle(0, 0, menu.Width, menu.Height));
+            bitmap.Save(Path.Combine(OutputFolder, name + ".png"));
+        }
+        menu.Close();
+    }
+
+    // Same items and styling as the tray menu, without starting the tray context.
+    static ContextMenuStrip BuildTrayLikeMenu(AppSettings settings)
+    {
+        ContextMenuStrip menu = ThemedMenu.Create();
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.open"), Glyphs.Camera, null).Font = Theme.BodyStrong;
+        menu.Items.Add(new ToolStripSeparator());
+        foreach (CaptureAction action in AppSettings.AllActions)
+            ThemedMenu.AddItem(menu.Items, Loc.T("action." + action), Glyphs.For(action), null).ShortcutKeyDisplayString = settings.GetHotkey(action).ToString();
+        menu.Items.Add(new ToolStripSeparator());
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.timer"), Glyphs.Timer, null).DropDownItems.Add("-");
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.settings"), Glyphs.Settings, null);
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, null);
+        return menu;
+    }
+
+    class FakeHomeHost : IHomeHost
+    {
+        readonly AppSettings settings;
+        public FakeHomeHost(AppSettings settings) { this.settings = settings; }
+        public AppSettings Settings { get { return settings; } }
+        public bool IsRecording { get { return false; } }
+        public void CaptureFromHome(CaptureAction action) { }
+        public void ApplySettings(AppSettings changed) { }
+        public void SetHotkeyEditing(bool isEditing) { }
+        public void CheckForUpdates() { }
+        public void OpenSaveFolder() { }
     }
 
     static void RenderSelector(Bitmap sample)
@@ -437,12 +556,31 @@ static class SelfTests
         ShowWindow(form.Handle, ShowNoActivate);
         Application.DoEvents();
         form.PerformLayout();
+        form.Refresh();
+        // PrintWindow reads what DWM has composed, so wait for it to catch up with the paint.
+        DwmFlush();
+        DwmFlush();
         using (var bitmap = new Bitmap(form.Width, form.Height))
         {
-            form.DrawToBitmap(bitmap, new Rectangle(0, 0, form.Width, form.Height));
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                IntPtr deviceContext = graphics.GetHdc();
+                bool printed = PrintWindow(form.Handle, deviceContext, PrintWindowRenderFullContent);
+                graphics.ReleaseHdc(deviceContext);
+                if (!printed || IsBlank(bitmap)) form.DrawToBitmap(bitmap, new Rectangle(0, 0, form.Width, form.Height));
+            }
             bitmap.Save(Path.Combine(OutputFolder, name + ".png"));
         }
         ShowWindow(form.Handle, HideWindow);
+    }
+
+    // Samples the middle row; a window DWM hasn't composed yet comes back solid black.
+    static bool IsBlank(Bitmap bitmap)
+    {
+        int y = bitmap.Height / 2;
+        for (int x = 0; x < bitmap.Width; x += 7)
+            if (bitmap.GetPixel(x, y).ToArgb() != Color.Black.ToArgb()) return false;
+        return true;
     }
 
     static void SaveEnlarged(Bitmap icon, string name)

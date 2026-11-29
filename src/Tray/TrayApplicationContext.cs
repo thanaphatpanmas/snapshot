@@ -3,14 +3,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-// Owns everything that lives in the notification area: icon, menu, global hotkeys and the settings dialog.
-class TrayApplicationContext : ApplicationContext
+// Owns everything that lives for the whole session: tray icon and menu, global hotkeys, settings, and the Home window.
+class TrayApplicationContext : ApplicationContext, IHomeHost
 {
     const int MenuClosingDelayMilliseconds = 250;
+    const int HomeMinimizeDelayMilliseconds = 300;
     const int NotificationMilliseconds = 5000;
     static readonly int[] TimerChoices = { 0, 3, 5, 10 };
 
@@ -21,24 +23,34 @@ class TrayApplicationContext : ApplicationContext
     readonly CaptureController controller;
     AppSettings settings;
     ToolStripMenuItem recordItem;
-    bool isSettingsOpen;
+    HomeForm home;
+    bool isEditingHotkeys;
+    bool hasExplainedTray;
 
-    public TrayApplicationContext()
+    public TrayApplicationContext(bool showHome)
     {
         settings = SettingsStore.Load();
         Loc.Language = settings.Language;
         controller = new CaptureController(settings, ShowNotification);
-        controller.RecordingStateChanged += UpdateRecordingState;
+        controller.RecordingStateChanged += OnRecordingStateChanged;
 
         trayIcon.Icon = idleIcon;
         trayIcon.Text = TrayTitle;
+        trayIcon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowHome(null); };
         RebuildMenu();
         trayIcon.Visible = true;
         RegisterHotkeys();
+        StartupRegistration.RefreshIfOutdated();
+        if (showHome) ShowHome(null);
     }
+
+    public AppSettings Settings { get { return settings; } }
+
+    public bool IsRecording { get { return controller.IsRecording; } }
 
     protected override void ExitThreadCore()
     {
+        if (home != null) home.Dispose();
         trayIcon.Visible = false;
         trayIcon.Dispose();
         hotkeys.Dispose();
@@ -46,6 +58,29 @@ class TrayApplicationContext : ApplicationContext
         idleIcon.Dispose();
         recordingIcon.Dispose();
         base.ExitThreadCore();
+    }
+
+    // Opens (or brings back) the Home window, optionally on a given page.
+    public void ShowHome(HomePage? page)
+    {
+        if (home == null || home.IsDisposed)
+        {
+            home = new HomeForm(this);
+            home.FormClosed += delegate { OnHomeClosed(); };
+        }
+        if (page.HasValue && home.CurrentPage != page.Value) home.ShowPage(page.Value);
+        if (home.WindowState == FormWindowState.Minimized) home.WindowState = FormWindowState.Normal;
+        home.Show();
+        home.Activate();
+    }
+
+    void OnHomeClosed()
+    {
+        home = null;
+        if (isEditingHotkeys) SetHotkeyEditing(false); // a shortcut box that had focus never got its LostFocus
+        if (hasExplainedTray) return;
+        hasExplainedTray = true;
+        ShowNotification(AppInfo.Name, Loc.T("notify.stillRunning"));
     }
 
     void RegisterHotkeys()
@@ -69,16 +104,19 @@ class TrayApplicationContext : ApplicationContext
 
     void RebuildMenu()
     {
-        var menu = new ContextMenuStrip();
+        ContextMenuStrip menu = ThemedMenu.Create();
+        ToolStripMenuItem openItem = ThemedMenu.AddItem(menu.Items, Loc.T("menu.open"), Glyphs.Camera, delegate { ShowHome(null); });
+        openItem.Font = Theme.BodyStrong;
+        menu.Items.Add(new ToolStripSeparator());
         foreach (CaptureAction action in AppSettings.AllActions)
             menu.Items.Add(CreateActionItem(action));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(CreateTimerMenu());
-        menu.Items.Add(Loc.T("menu.openFolder"), null, delegate { OpenSaveFolder(); });
-        menu.Items.Add(Loc.T("menu.settings"), null, delegate { OpenSettings(); });
-        menu.Items.Add(Loc.T("menu.checkUpdates"), null, delegate { CheckForUpdates(); });
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.openFolder"), Glyphs.Folder, delegate { OpenSaveFolder(); });
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.settings"), Glyphs.Settings, delegate { ShowHome(HomePage.Settings); });
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.checkUpdates"), Glyphs.Sync, delegate { CheckForUpdates(); });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Loc.T("menu.exit"), null, delegate { ExitThread(); });
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, delegate { ExitThread(); });
 
         ContextMenuStrip previous = trayIcon.ContextMenuStrip;
         trayIcon.ContextMenuStrip = menu;
@@ -94,22 +132,21 @@ class TrayApplicationContext : ApplicationContext
 
     ToolStripMenuItem CreateActionItem(CaptureAction action)
     {
-        var item = new ToolStripMenuItem(Loc.T("action." + action)) { ShortcutKeyDisplayString = settings.GetHotkey(action).ToString() };
-        item.Click += delegate { CaptureAfterMenuCloses(action); };
+        ToolStripMenuItem item = ThemedMenu.CreateItem(Loc.T("action." + action), Glyphs.For(action), delegate { CaptureAfterMenuCloses(action); });
+        item.ShortcutKeyDisplayString = settings.GetHotkey(action).ToString();
         if (action == CaptureAction.Record) recordItem = item;
         return item;
     }
 
     ToolStripMenuItem CreateTimerMenu()
     {
-        var timerMenu = new ToolStripMenuItem(Loc.T("menu.timer"));
+        ToolStripMenuItem timerMenu = ThemedMenu.CreateItem(Loc.T("menu.timer"), Glyphs.Timer, null);
         foreach (int seconds in TimerChoices)
         {
             int chosenSeconds = seconds;
             string text = seconds == 0 ? Loc.T("menu.timer.off") : string.Format(Loc.T("menu.timer.seconds"), seconds);
-            var item = new ToolStripMenuItem(text) { Checked = settings.DelaySeconds == seconds };
-            item.Click += delegate { SetTimerDelay(chosenSeconds); };
-            timerMenu.DropDownItems.Add(item);
+            ToolStripMenuItem item = ThemedMenu.AddItem(timerMenu.DropDownItems, text, null, delegate { SetTimerDelay(chosenSeconds); });
+            item.Checked = settings.DelaySeconds == seconds;
         }
         return timerMenu;
     }
@@ -117,57 +154,76 @@ class TrayApplicationContext : ApplicationContext
     // Waits so the closing menu is gone before the screen is frozen.
     void CaptureAfterMenuCloses(CaptureAction action)
     {
-        var delay = new System.Windows.Forms.Timer { Interval = MenuClosingDelayMilliseconds };
+        RunAfter(MenuClosingDelayMilliseconds, delegate { controller.Capture(action); });
+    }
+
+    // The Home window gets out of the way first, and comes back afterwards unless a recording is running.
+    public void CaptureFromHome(CaptureAction action)
+    {
+        HomeForm window = home;
+        if (window != null) window.WindowState = FormWindowState.Minimized;
+        RunAfter(HomeMinimizeDelayMilliseconds, delegate
+        {
+            controller.Capture(action);
+            if (window == null || window.IsDisposed || controller.IsRecording) return;
+            window.WindowState = FormWindowState.Normal;
+            window.RefreshPage();
+        });
+    }
+
+    static void RunAfter(int milliseconds, Action action)
+    {
+        var delay = new System.Windows.Forms.Timer { Interval = milliseconds };
         delay.Tick += delegate
         {
             delay.Stop();
             delay.Dispose();
-            if (!isSettingsOpen) controller.Capture(action);
+            action();
         };
         delay.Start();
     }
 
     void SetTimerDelay(int seconds)
     {
-        settings.DelaySeconds = seconds;
-        SaveSettings();
-        RebuildMenuLater();
+        AppSettings changed = settings.Clone();
+        changed.DelaySeconds = seconds;
+        ApplySettings(changed);
+        if (home != null) home.RefreshPage();
     }
 
-    void OpenSaveFolder()
+    public void OpenSaveFolder()
     {
         Directory.CreateDirectory(settings.SaveFolder);
         Process.Start(new ProcessStartInfo(settings.SaveFolder) { UseShellExecute = true });
     }
 
-    // Global hotkeys are released while the dialog is open, otherwise they would fire instead of being typed into the hotkey boxes.
-    void OpenSettings()
+    public void ApplySettings(AppSettings changed)
     {
-        if (isSettingsOpen) return;
-        isSettingsOpen = true;
-        hotkeys.UnregisterAll();
-        try
+        AppSettings previous = settings;
+        settings = changed;
+        controller.Settings = settings;
+        SaveSettings();
+        RebuildMenuLater();
+
+        bool hotkeysChanged = AppSettings.AllActions.Any(action => !previous.GetHotkey(action).Equals(changed.GetHotkey(action)));
+        if (hotkeysChanged && !isEditingHotkeys)
         {
-            using (var form = new SettingsForm(settings))
-            {
-                if (form.ShowDialog() == DialogResult.OK) ApplySettings(form);
-            }
-        }
-        finally
-        {
-            isSettingsOpen = false;
+            hotkeys.UnregisterAll();
             RegisterHotkeys();
+        }
+        if (previous.Language != changed.Language)
+        {
+            Loc.Language = changed.Language;
+            if (home != null) SynchronizationContext.Current.Post(delegate { if (home != null) home.RebuildForLanguage(); }, null);
         }
     }
 
-    void ApplySettings(SettingsForm form)
+    // Global hotkeys would fire instead of being typed into a shortcut box, so they are released while one has focus.
+    public void SetHotkeyEditing(bool isEditing)
     {
-        settings = form.Result;
-        controller.Settings = settings;
-        Loc.Language = settings.Language;
-        SaveSettings();
-        StartupRegistration.SetEnabled(form.RunAtStartup);
-        RebuildMenuLater();
+        isEditingHotkeys = isEditing;
+        hotkeys.UnregisterAll();
+        if (!isEditing) RegisterHotkeys();
     }
 
     void SaveSettings()
@@ -191,7 +247,7 @@ class TrayApplicationContext : ApplicationContext
         get { return AppInfo.Name + " " + AppInfo.Version; }
     }
 
-    void CheckForUpdates()
+    public void CheckForUpdates()
     {
         Task.Factory.StartNew(() => UpdateChecker.FetchLatest())
             .ContinueWith(task => ShowUpdateResult(task), TaskScheduler.FromCurrentSynchronizationContext());
@@ -220,6 +276,15 @@ class TrayApplicationContext : ApplicationContext
         trayIcon.Icon = isRecording ? recordingIcon : idleIcon;
         trayIcon.Text = isRecording ? string.Format(Loc.T("tray.recording"), settings.GetHotkey(CaptureAction.Record)) : TrayTitle;
         if (recordItem != null)
+        {
             recordItem.Text = Loc.T(isRecording ? "action.StopRecording" : "action.Record");
+            recordItem.Tag = isRecording ? Glyphs.Stop : Glyphs.Record;
+        }
+    }
+
+    void OnRecordingStateChanged(bool isRecording)
+    {
+        UpdateRecordingState(isRecording);
+        if (home != null && home.CurrentPage == HomePage.Capture) home.RefreshPage(); // Record tile ↔ Stop tile
     }
 }

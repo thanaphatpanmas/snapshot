@@ -21,8 +21,9 @@ class RegionSelectorForm : Form
     const int LoupeCursorGap = 24;
     const int HintTopMargin = 16;
     const int HintPadding = 10;
-    static readonly Size SelectionRepaintPadding = new Size(120, 40);
-    static readonly Color WindowHighlightColor = Color.FromArgb(0, 120, 215);
+    // Room around the selection for the size label below it and the corner handles.
+    static readonly Size SelectionRepaintPadding = new Size(DisplayScale.Scale(140), DisplayScale.Scale(56));
+    static readonly Color PillColor = Color.FromArgb(200, 24, 24, 24);
 
     readonly Bitmap screenshot;
     readonly Bitmap dimmedScreenshot;
@@ -227,22 +228,27 @@ class RegionSelectorForm : Form
     void DrawOutline(Graphics graphics, Rectangle bounds)
     {
         bool isWindow = mode == SelectionMode.Window;
-        using (var outline = new Pen(isWindow ? WindowHighlightColor : Color.White, isWindow ? DisplayScale.Scale(3) : 1))
+        using (var outline = new Pen(isWindow ? Theme.Accent : Color.White, isWindow ? DisplayScale.Scale(3) : 1))
             graphics.DrawRectangle(outline, bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
+        if (isWindow) return;
+        // Small corner handles make the selection read as a frame, as in the Windows and macOS tools.
+        int handle = DisplayScale.Scale(6);
+        using (var brush = new SolidBrush(Color.White))
+            foreach (Point corner in new[] { new Point(bounds.Left, bounds.Top), new Point(bounds.Right, bounds.Top), new Point(bounds.Left, bounds.Bottom), new Point(bounds.Right, bounds.Bottom) })
+                graphics.FillRectangle(brush, corner.X - handle / 2, corner.Y - handle / 2, handle, handle);
     }
 
     void DrawSizeLabel(Graphics graphics, Rectangle bounds)
     {
-        string text = bounds.Width + " x " + bounds.Height;
-        using (var font = new Font("Segoe UI", 10f))
-        {
-            Size textSize = TextRenderer.MeasureText(text, font);
-            int labelTop = bounds.Top - textSize.Height - 4;
-            if (labelTop < 0) labelTop = bounds.Top + 4;
-            var labelBounds = new Rectangle(bounds.Left, labelTop, textSize.Width, textSize.Height);
-            graphics.FillRectangle(Brushes.Black, labelBounds);
-            TextRenderer.DrawText(graphics, text, font, labelBounds, Color.White);
-        }
+        string text = bounds.Width + " × " + bounds.Height;
+        Size textSize = TextRenderer.MeasureText(text, Theme.Caption);
+        int gap = DisplayScale.Scale(8);
+        var labelSize = new Size(textSize.Width + DisplayScale.Scale(12), textSize.Height + DisplayScale.Scale(6));
+        int labelTop = bounds.Bottom + gap;
+        if (labelTop + labelSize.Height > ClientSize.Height) labelTop = bounds.Top - gap - labelSize.Height;
+        if (labelTop < 0) labelTop = bounds.Top + gap;
+        var labelBounds = new Rectangle(bounds.Left, labelTop, labelSize.Width, labelSize.Height);
+        DrawPill(graphics, labelBounds, text, Theme.Caption);
     }
 
     void DrawLoupe(Graphics graphics)
@@ -251,8 +257,11 @@ class RegionSelectorForm : Form
         var squareBounds = new Rectangle(loupeBounds.X, loupeBounds.Y, loupeBounds.Width, loupeBounds.Width);
         var sourceBounds = new Rectangle(cursorPoint.X - half, cursorPoint.Y - half, LoupePixels, LoupePixels);
 
-        graphics.FillRectangle(Brushes.Black, loupeBounds);
+        float radius = DisplayScale.Scale(8);
+        Theme.FillRounded(graphics, loupeBounds, radius, Color.FromArgb(24, 24, 24), Color.Transparent);
         GraphicsState state = graphics.Save();
+        using (GraphicsPath clip = Theme.RoundedRectangle(squareBounds, radius))
+            graphics.SetClip(clip);
         graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
         graphics.PixelOffsetMode = PixelOffsetMode.Half;
         graphics.DrawImage(screenshot, squareBounds, sourceBounds, GraphicsUnit.Pixel);
@@ -261,15 +270,17 @@ class RegionSelectorForm : Form
         int cellSize = squareBounds.Width / LoupePixels;
         using (var cellOutline = new Pen(Color.White))
             graphics.DrawRectangle(cellOutline, squareBounds.X + half * cellSize, squareBounds.Y + half * cellSize, cellSize, cellSize);
-        using (var frame = new Pen(Color.White, 2))
-            graphics.DrawRectangle(frame, loupeBounds.X, loupeBounds.Y, loupeBounds.Width - 1, loupeBounds.Height - 1);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var frame = new Pen(Color.White, DisplayScale.Scale(2)))
+        using (GraphicsPath outline = Theme.RoundedRectangle(new RectangleF(loupeBounds.X + 1, loupeBounds.Y + 1, loupeBounds.Width - 2, loupeBounds.Height - 2), radius))
+            graphics.DrawPath(frame, outline);
+        graphics.SmoothingMode = SmoothingMode.None;
 
         Color color = PixelAt(cursorPoint);
         string caption = loupeNotice ?? string.Format("{0}  {1},{2},{3}", ColorToHex(color), color.R, color.G, color.B);
         var captionBounds = new Rectangle(loupeBounds.X, squareBounds.Bottom, loupeBounds.Width, loupeBounds.Bottom - squareBounds.Bottom);
-        using (var font = new Font("Segoe UI", 8f))
-            TextRenderer.DrawText(graphics, caption, font, captionBounds, Color.White,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(graphics, caption, Theme.Caption, captionBounds, Color.White,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
     void DrawHint(Graphics graphics)
@@ -277,18 +288,19 @@ class RegionSelectorForm : Form
         string hint = Loc.T(mode == SelectionMode.Region ? "selector.hint.region" : "selector.hint.window");
         if (showMagnifier && mode == SelectionMode.Region) hint += "  ·  " + Loc.T("selector.hint.copyColor");
         Rectangle primary = Screen.PrimaryScreen.Bounds;
-        using (var font = new Font("Segoe UI", 10f))
-        {
-            Size textSize = TextRenderer.MeasureText(hint, font);
-            int padding = DisplayScale.Scale(HintPadding);
-            int centerX = primary.X - virtualScreen.X + primary.Width / 2;
-            var hintBounds = new Rectangle(centerX - textSize.Width / 2 - padding, primary.Y - virtualScreen.Y + DisplayScale.Scale(HintTopMargin),
-                textSize.Width + 2 * padding, textSize.Height + padding);
-            using (var background = new SolidBrush(Color.FromArgb(200, 0, 0, 0)))
-                graphics.FillRectangle(background, hintBounds);
-            TextRenderer.DrawText(graphics, hint, font, hintBounds, Color.White,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        }
+        Size textSize = TextRenderer.MeasureText(hint, Theme.Body);
+        int padding = DisplayScale.Scale(HintPadding);
+        int centerX = primary.X - virtualScreen.X + primary.Width / 2;
+        var hintBounds = new Rectangle(centerX - textSize.Width / 2 - 2 * padding, primary.Y - virtualScreen.Y + DisplayScale.Scale(HintTopMargin),
+            textSize.Width + 4 * padding, textSize.Height + 2 * padding);
+        DrawPill(graphics, hintBounds, hint, Theme.Body);
+    }
+
+    static void DrawPill(Graphics graphics, Rectangle bounds, string text, Font font)
+    {
+        Theme.FillRounded(graphics, bounds, bounds.Height / 2f, PillColor, Color.FromArgb(60, 255, 255, 255));
+        TextRenderer.DrawText(graphics, text, font, bounds, Color.White,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 
     static Bitmap CreateDimmedCopy(Bitmap source)

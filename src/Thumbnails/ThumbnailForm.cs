@@ -1,6 +1,4 @@
-using Microsoft.VisualBasic.FileIO;
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -10,7 +8,8 @@ class ThumbnailForm : NonActivatingPopupForm
 {
     const int MaxWidth = 240;
     const int MaxHeight = 160;
-    const int ContentPadding = 8;
+    const int ContentPadding = 4;
+    const int CornerRadius = 8;
     const int DismissDelayMilliseconds = 6000;
     const int AnimationIntervalMilliseconds = 15;
     const double AnimationEasing = 0.3;
@@ -38,7 +37,7 @@ class ThumbnailForm : NonActivatingPopupForm
         thumbnail = CreateThumbnail(image, MaxWidth * dpiScale, MaxHeight * dpiScale);
 
         AllowTransparency = true; // layered from the start so it can be hidden mid-drag without recreating the window
-        BackColor = Color.FromArgb(40, 40, 40);
+        BackColor = Theme.Card;
         Cursor = Cursors.Hand;
         ClientSize = new Size(thumbnail.Width + 2 * padding, thumbnail.Height + 2 * padding);
 
@@ -58,6 +57,12 @@ class ThumbnailForm : NonActivatingPopupForm
     public void StartOffscreenRight()
     {
         Location = new Point(Screen.PrimaryScreen.WorkingArea.Right, targetLocation.Y);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Theme.RoundCorners(Handle);
     }
 
     protected override void OnShown(EventArgs e)
@@ -80,10 +85,18 @@ class ThumbnailForm : NonActivatingPopupForm
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.DrawImage(thumbnail, new Rectangle(padding, padding, thumbnail.Width, thumbnail.Height));
-        using (var border = new Pen(Color.FromArgb(110, 110, 110)))
-            e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-        if (isRecording) DrawRecordingBadge(e.Graphics);
+        Graphics graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var imageBounds = new RectangleF(padding, padding, thumbnail.Width, thumbnail.Height);
+        using (GraphicsPath clip = Theme.RoundedRectangle(imageBounds, DisplayScale.Scale(CornerRadius - ContentPadding)))
+        using (var texture = new TextureBrush(thumbnail))
+        {
+            texture.TranslateTransform(padding, padding);
+            graphics.FillPath(texture, clip);
+        }
+        using (var border = new Pen(Theme.ControlBorder))
+            graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        if (isRecording) DrawRecordingBadge(graphics);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -123,8 +136,7 @@ class ThumbnailForm : NonActivatingPopupForm
         base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left || !isLeftButtonDown) return;
         isLeftButtonDown = false;
-        if (isRecording) OpenInViewer();
-        else OpenMarkupEditor();
+        CaptureFileActions.OpenDefault(filePath, settings);
         Close();
     }
 
@@ -177,16 +189,8 @@ class ThumbnailForm : NonActivatingPopupForm
         isMenuOpen = true;
         if (contextMenu != null) contextMenu.Dispose();
 
-        contextMenu = new ContextMenuStrip();
-        contextMenu.Items.Add(Loc.T("thumb.copy"), null, delegate { CopyToClipboard(); });
-        contextMenu.Items.Add(Loc.T("thumb.open"), null, delegate { OpenInViewer(); });
-        if (!isRecording)
-            contextMenu.Items.Add(Loc.T("thumb.edit"), null, delegate { OpenMarkupEditor(); CloseAfterMenu(); });
-        contextMenu.Items.Add(Loc.T("thumb.showInFolder"), null, delegate { ShowInFolder(); });
-        contextMenu.Items.Add(Loc.T("thumb.saveAs"), null, delegate { SaveCopyAs(); });
-        contextMenu.Items.Add(new ToolStripSeparator());
-        contextMenu.Items.Add(Loc.T("thumb.delete"), null, delegate { MoveToRecycleBin(); CloseAfterMenu(); });
-        contextMenu.Items.Add(Loc.T("thumb.dismiss"), null, delegate { CloseAfterMenu(); });
+        contextMenu = CaptureFileActions.BuildMenu(filePath, settings, CloseAfterMenu);
+        ThemedMenu.AddItem(contextMenu.Items, Loc.T("thumb.dismiss"), Glyphs.Close, delegate { CloseAfterMenu(); });
         contextMenu.Closed += delegate
         {
             isMenuOpen = false;
@@ -201,56 +205,15 @@ class ThumbnailForm : NonActivatingPopupForm
         BeginInvoke(new Action(Close));
     }
 
-    void CopyToClipboard()
-    {
-        if (isRecording)
-        {
-            ClipboardHelper.SetFile(filePath);
-            return;
-        }
-        using (var image = new Bitmap(filePath))
-            ClipboardHelper.SetImage(image);
-    }
-
-    void OpenInViewer()
-    {
-        Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
-    }
-
-    void OpenMarkupEditor()
-    {
-        new MarkupEditorForm(filePath, settings).Show();
-    }
-
-    void ShowInFolder()
-    {
-        Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
-    }
-
-    void SaveCopyAs()
-    {
-        string extension = Path.GetExtension(filePath);
-        using (var dialog = new SaveFileDialog { FileName = Path.GetFileName(filePath), Filter = "*" + extension + "|*" + extension, InitialDirectory = Path.GetDirectoryName(filePath) })
-        {
-            if (dialog.ShowDialog() == DialogResult.OK)
-                File.Copy(filePath, dialog.FileName, true);
-        }
-    }
-
-    void MoveToRecycleBin()
-    {
-        FileSystem.DeleteFile(filePath, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-    }
-
     void DrawRecordingBadge(Graphics graphics)
     {
         string label = Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant();
-        using (var font = new Font("Segoe UI", 8f, FontStyle.Bold))
+        using (var font = new Font("Segoe UI Semibold", 7.5f))
         {
             Size textSize = TextRenderer.MeasureText(label, font);
-            var badgeBounds = new Rectangle(padding + 4, Height - padding - textSize.Height - 4, textSize.Width + 8, textSize.Height + 2);
-            using (var background = new SolidBrush(Color.FromArgb(210, 200, 30, 30)))
-                graphics.FillRectangle(background, badgeBounds);
+            int inset = DisplayScale.Scale(6);
+            var badgeBounds = new Rectangle(padding + inset, Height - padding - textSize.Height - inset, textSize.Width + DisplayScale.Scale(10), textSize.Height + 2);
+            Theme.FillRounded(graphics, badgeBounds, badgeBounds.Height / 2f, Color.FromArgb(220, 196, 43, 28), Color.Transparent);
             TextRenderer.DrawText(graphics, label, font, badgeBounds, Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }

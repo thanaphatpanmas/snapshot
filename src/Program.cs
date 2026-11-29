@@ -1,28 +1,41 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
 static class Program
 {
     const long MaxCrashLogBytes = 256 * 1024;
+    const string ShowHomeSignalName = AppInfo.Name + ".ShowHome";
 
     // Per-monitor v2 DPI awareness is declared in assets\Snapshot.manifest.
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         bool isFirstInstance;
         using (new Mutex(true, AppInfo.Name + ".SingleInstance", out isFirstInstance))
+        using (var showHomeSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowHomeSignalName))
         {
-            if (!isFirstInstance) return;
+            // Launching the app again (Start menu, desktop shortcut) brings the running copy's Home window forward.
+            if (!isFirstInstance)
+            {
+                showHomeSignal.Set();
+                return;
+            }
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs e) { ReportCrash(e.Exception, false); };
             AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs e) { ReportCrash(e.ExceptionObject as Exception, true); };
 
             Application.EnableVisualStyles();
             // Background work (OCR, recording) reports back through this context, so it must exist before the first capture.
-            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-            Application.Run(new TrayApplicationContext());
+            var uiContext = new WindowsFormsSynchronizationContext();
+            SynchronizationContext.SetSynchronizationContext(uiContext);
+            // Started by Windows at sign-in: stay quietly in the tray.
+            bool isStartup = args.Any(argument => argument.Equals(StartupRegistration.StartupArgument, StringComparison.OrdinalIgnoreCase));
+            var tray = new TrayApplicationContext(!isStartup);
+            ThreadPool.RegisterWaitForSingleObject(showHomeSignal, delegate { uiContext.Post(delegate { tray.ShowHome(null); }, null); }, null, Timeout.Infinite, false);
+            Application.Run(tray);
         }
     }
 

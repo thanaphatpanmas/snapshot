@@ -145,6 +145,7 @@ class CaptureController
     void FinishScreenshot(Bitmap image)
     {
         string path = OutputFiles.SaveScreenshot(image, Settings);
+        RecentCaptures.Add(path);
         if (Settings.CopyToClipboard) ClipboardHelper.SetImage(image);
         if (Settings.PlayShutterSound) ShutterSound.Play();
         thumbnails.Add(new ThumbnailForm(path, image, false, Settings));
@@ -204,6 +205,7 @@ class CaptureController
                 notify(Loc.T("recording.failed"), result.ErrorMessage ?? string.Empty);
                 return;
             }
+            RecentCaptures.Add(result.FilePath);
             thumbnails.Add(new ThumbnailForm(result.FilePath, result.FirstFrame, true, Settings));
         }
     }

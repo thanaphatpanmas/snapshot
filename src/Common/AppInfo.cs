@@ -6,7 +6,7 @@ static class AppInfo
     public const string Name = "Snapshot";
 
     // The one place to bump the version: the exe's file version, the installer and the release tag all follow it.
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     public const string RepositoryOwner = "thanaphatpanmas";
     public const string RepositoryName = "snapshot";

@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.1.0] - 2026-11-29
+
+- New Home window (Start menu or tray icon): Capture page with a tile and shortcut for every action, Recent page with the last 30 captures, and Settings
+- Settings moved into Home and apply immediately, Windows 11 style; invalid values are shown on their card instead of a dialog
+- Windows 11 look throughout, following the Windows light/dark mode and accent colour: Markup toolbar with icons and colour swatches, rounded thumbnails, menus with icons, selection size and hints as pills, rounded magnifier, countdown toast
+- Launching Snapshot while it is running opens its Home window; starting with Windows stays quietly in the tray
+
 ## [1.0.0] - 2026-11-29
 
 First public release.
