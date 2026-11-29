@@ -5,7 +5,6 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 ## [1.2.0] - 2026-11-29
 
 - Updates install from inside the app: Check for Updates downloads the new installer, verifies its SHA-256 against the release's SHA256SUMS.txt, installs over the current version and restarts Snapshot. Settings are kept. Portable copies still open the download page
-- Menus are roomier: more space around icons, taller rows, text centred on its icon
 
 ## [1.1.0] - 2026-11-29
 
