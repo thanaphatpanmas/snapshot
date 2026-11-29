@@ -358,6 +358,26 @@ static class SelfTests
         UpdateChecker.Release same = UpdateChecker.ParseRelease("{\"tag_name\":\"v" + AppInfo.Version + "\",\"html_url\":\"" + page + "\"}");
         Check(!UpdateChecker.IsNewerThanCurrent(same) && !UpdateChecker.IsNewerThanCurrent(null), "the same version or no release is not offered");
         Check(UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"https://example.com/x\"}") == null, "ignores a page outside this repository");
+
+        string download = UpdateChecker.DownloadUrlPrefix + "v99.0.0/";
+        string assets = "[{\"name\":\"Snapshot-Setup-99.0.0.exe\",\"browser_download_url\":\"" + download + "Snapshot-Setup-99.0.0.exe\"},"
+            + "{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"" + download + "SHA256SUMS.txt\"}]";
+        UpdateChecker.Release installable = UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"" + page + "\",\"assets\":" + assets + "}");
+        Check(installable.InstallerName == "Snapshot-Setup-99.0.0.exe" && installable.InstallerUrl == download + "Snapshot-Setup-99.0.0.exe" && installable.ChecksumsUrl == download + "SHA256SUMS.txt", "finds the installer and checksums of the release");
+        string foreignAssets = assets.Replace(UpdateChecker.DownloadUrlPrefix, "https://example.com/");
+        Check(UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"" + page + "\",\"assets\":" + foreignAssets + "}").InstallerUrl == null, "ignores downloads hosted elsewhere");
+        string noSums = "[{\"name\":\"Snapshot-Setup-99.0.0.exe\",\"browser_download_url\":\"" + download + "Snapshot-Setup-99.0.0.exe\"}]";
+        Check(UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"" + page + "\",\"assets\":" + noSums + "}").InstallerUrl == null, "no checksum file means no in-app install");
+
+        string hash = new string('a', 64);
+        string sums = hash + "  Snapshot-1.0.0-portable.zip\n" + hash.Replace('a', 'B') + "  Snapshot-Setup-99.0.0.exe\r\n";
+        Check(UpdateInstaller.ExpectedHash(sums, "Snapshot-Setup-99.0.0.exe") == hash.Replace('a', 'b'), "reads the installer's line from SHA256SUMS.txt");
+        Check(UpdateInstaller.ExpectedHash(sums, "missing.exe") == null && UpdateInstaller.ExpectedHash("xyz  Snapshot-Setup-99.0.0.exe", "Snapshot-Setup-99.0.0.exe") == null, "rejects missing or malformed hashes");
+
+        string file = Path.Combine(Path.GetTempPath(), "snapshot-hash-test.txt");
+        File.WriteAllText(file, "abc");
+        Check(UpdateInstaller.Sha256Of(file) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 matches the known value for \"abc\"");
+        File.Delete(file);
     }
 
     static void TestRecentCaptures()

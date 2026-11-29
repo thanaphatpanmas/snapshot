@@ -5,6 +5,7 @@ using System.Net;
 using System.Web.Script.Serialization;
 
 // Asks GitHub for the latest release, only when the user clicks "Check for Updates"; nothing is sent besides the request itself.
+// The release lists the installer and SHA256SUMS.txt that UpdateInstaller downloads.
 static class UpdateChecker
 {
     const int TimeoutMilliseconds = 10000;
@@ -14,6 +15,15 @@ static class UpdateChecker
     {
         public Version Version;
         public string PageUrl;
+        public string InstallerName;     // null when the release has no installer (then only the page can be offered)
+        public string InstallerUrl;
+        public string ChecksumsUrl;
+    }
+
+    // Downloads are only ever taken from this repository's own release files.
+    public static string DownloadUrlPrefix
+    {
+        get { return AppInfo.RepositoryUrl + "/releases/download/"; }
     }
 
     static string LatestReleaseApiUrl
@@ -57,7 +67,27 @@ static class UpdateChecker
         string pageUrl = url as string;
         // Only ever open a page on this project's own GitHub repository.
         if (version == null || pageUrl == null || !pageUrl.StartsWith(AppInfo.RepositoryUrl + "/", StringComparison.OrdinalIgnoreCase)) return null;
-        return new Release { Version = version, PageUrl = pageUrl };
+        var release = new Release { Version = version, PageUrl = pageUrl };
+
+        object assets;
+        // JavaScriptSerializer hands JSON arrays back as an ArrayList.
+        if (fields.TryGetValue("assets", out assets) && assets is System.Collections.IEnumerable && !(assets is string))
+        {
+            string installerName = "Snapshot-Setup-" + version.ToString(3) + ".exe";
+            foreach (object asset in (System.Collections.IEnumerable)assets)
+            {
+                var entry = asset as Dictionary<string, object>;
+                if (entry == null) continue;
+                string name = entry.ContainsKey("name") ? entry["name"] as string : null;
+                string downloadUrl = entry.ContainsKey("browser_download_url") ? entry["browser_download_url"] as string : null;
+                if (name == null || downloadUrl == null || !downloadUrl.StartsWith(DownloadUrlPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.Equals(installerName, StringComparison.OrdinalIgnoreCase)) { release.InstallerName = name; release.InstallerUrl = downloadUrl; }
+                else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) release.ChecksumsUrl = downloadUrl;
+            }
+        }
+        // Installing without a checksum to compare against is not offered.
+        if (release.InstallerUrl == null || release.ChecksumsUrl == null) release.InstallerName = release.InstallerUrl = release.ChecksumsUrl = null;
+        return release;
     }
 
     // Accepts "v1.2.3" or "1.2.3"; anything after a '-' (pre-release label) is ignored.

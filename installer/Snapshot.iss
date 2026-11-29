@@ -64,8 +64,34 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; An in-app update (/UPDATE=1) starts Snapshot again as the signed-in user, not as the administrator Setup may run as.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+// Snapshot starts an update by running this installer and quits once it sees the "Updating" mutex,
+// i.e. after any administrator prompt was accepted. Wait (up to 30 s) for it to be gone before installing.
+function InitializeSetup: Boolean;
+var
+  Waited: Integer;
+begin
+  if IsUpdate then
+  begin
+    CreateMutex('{#AppName}.Updating');
+    Waited := 0;
+    while CheckForMutexes('{#AppName}.SingleInstance') and (Waited < 30000) do
+    begin
+      Sleep(250);
+      Waited := Waited + 250;
+    end;
+  end;
+  Result := True;
+end;
+
 // The app may have written the Run value itself even if the "startup" task was not chosen.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin

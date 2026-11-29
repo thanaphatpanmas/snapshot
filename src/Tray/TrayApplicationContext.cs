@@ -26,6 +26,7 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     HomeForm home;
     bool isEditingHotkeys;
     bool hasExplainedTray;
+    bool isUpdating;
 
     public TrayApplicationContext(bool showHome)
     {
@@ -266,9 +267,27 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
             ShowNotification(AppInfo.Name, string.Format(Loc.T("update.upToDate"), AppInfo.Version));
             return;
         }
-        string question = string.Format(Loc.T("update.available"), release.Version, AppInfo.Version);
-        if (MessageBox.Show(question, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-            Process.Start(new ProcessStartInfo(release.PageUrl) { UseShellExecute = true });
+        bool canInstall = UpdateInstaller.CanInstall && release.InstallerUrl != null;
+        string question = string.Format(Loc.T(canInstall ? "update.availableInstall" : "update.available"), release.Version, AppInfo.Version);
+        if (MessageBox.Show(question, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+        if (canInstall) InstallUpdate(release);
+        else Process.Start(new ProcessStartInfo(release.PageUrl) { UseShellExecute = true });
+    }
+
+    // Download and verification happen in the background; the app quits only once the installer is under way.
+    void InstallUpdate(UpdateChecker.Release release)
+    {
+        if (isUpdating) return;
+        isUpdating = true;
+        ShowNotification(AppInfo.Name, string.Format(Loc.T("update.downloading"), release.Version));
+        Task.Factory.StartNew(() => UpdateInstaller.Launch(UpdateInstaller.Download(release)))
+            .ContinueWith(task =>
+            {
+                isUpdating = false;
+                if (task.IsFaulted) ShowNotification(Loc.T("update.failed"), task.Exception.GetBaseException().Message);
+                else if (task.Result) ExitThread();
+                else ShowNotification(AppInfo.Name, Loc.T("update.cancelled"));
+            }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     void UpdateRecordingState(bool isRecording)

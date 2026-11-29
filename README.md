@@ -6,7 +6,7 @@ macOS-style screenshots and screen recording for Windows. Press a shortcut, get 
 
 - Free and open source (MIT)
 - One small `.exe`, no runtime to install, no administrator rights needed
-- No account, no telemetry, no network access (except the update check, which only runs when you click it)
+- No account, no telemetry, no network access (except updates, which only happen when you click **Check for Updates**)
 
 ## Features
 
@@ -51,6 +51,10 @@ Get-FileHash .\Snapshot.exe -Algorithm SHA256
 - Windows 10 version 1703 or later, or Windows 11 (64-bit)
 - OCR needs a Windows OCR language. Most Windows installations have one; add more in **Settings → Time & language → Language**
 - MP4 recording needs `ffmpeg.exe` on your `PATH` (for example `winget install Gyan.FFmpeg`). Without it, recordings are GIF
+
+## Update
+
+Click **Check for Updates** in the tray menu or in **Settings → About**. If a new version is out, the installed app downloads it, checks its SHA-256, installs it and starts again. Your settings are kept. (The portable `Snapshot.exe` opens the download page instead.)
 
 ## Uninstall
 

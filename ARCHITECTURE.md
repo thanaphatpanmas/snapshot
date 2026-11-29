@@ -122,7 +122,8 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   │   ├── TrayApplicationContext.cs   # Tray icon + menu, hotkey (re)registration, owns settings and the Home window, applies and saves changes
 │   │   ├── TrayIcons.cs                # Idle and recording tray icons drawn at runtime at the exact tray size
 │   │   ├── HotkeyWindow.cs             # Hidden window that receives WM_HOTKEY
-│   │   └── UpdateChecker.cs            # "Check for Updates": asks the GitHub releases API on click only, compares with AppInfo.Version
+│   │   ├── UpdateChecker.cs            # "Check for Updates": asks the GitHub releases API on click only, compares with AppInfo.Version, finds the installer + SHA256SUMS
+│   │   └── UpdateInstaller.cs          # In-app update: download, SHA-256 check, start the installer in update mode, quit once it is running
 │   │
 │   ├── Capture/                        # Taking a still picture or text from the screen
 │   │   ├── CaptureController.cs        # Orchestrates delay → capture → save → clipboard/sound → thumbnail; also OCR and recording start
@@ -224,6 +225,8 @@ Windows session/
 ├── Notification-area icon              # NotifyIcon with the menu; turns into a red dot while recording
 ├── Named mutex "Snapshot.SingleInstance" # A second launch sets the event below and exits
 ├── Named event "Snapshot.ShowHome"     # Set by a second launch; the running copy opens its Home window
+├── Named mutex "Snapshot.Updating"     # Created by the installer in update mode once it runs (past UAC); the app quits when it appears,
+│                                       # the installer waits up to 30 s for "Snapshot.SingleInstance" to go, installs, and restarts the app as the user
 └── Memory only                         # Frozen virtual-screen bitmap + dimmed copy while selecting; scaled thumbnails; markup canvas;
                                         # GIF/MP4 are streamed to disk, so memory does not grow with recording length
 ```
@@ -233,9 +236,9 @@ Windows session/
 | Clipboard | Only when asked: "also copy to clipboard", thumbnail → Copy, Markup → Copy, OCR text, colour picker (`C`) |
 | Other programs | Drag hands over the **file path** (`FileDrop`, copy effect); click/Open uses the shell's default for the file type; Show in Folder starts `explorer.exe`; MP4 starts `ffmpeg.exe` as a child that exits with the recording |
 | Windows services | OCR uses the on-device Windows OCR engine (no network); needs an OCR language installed in Windows |
-| Network | Only when the user clicks **Check for Updates**: one HTTPS GET to `api.github.com/repos/thanaphatpanmas/snapshot/releases/latest`; "Yes" opens the release page in the browser |
+| Network | Only when the user clicks **Check for Updates**: one HTTPS GET to `api.github.com/repos/thanaphatpanmas/snapshot/releases/latest`. If an installed copy accepts the update, it downloads `SHA256SUMS.txt` and the installer from this repository's release (redirected to GitHub's download host over HTTPS) and runs it with `/UPDATE=1`; a portable copy opens the release page instead |
 
-**Not used:** background network access, temp files, telemetry.
+**Not used:** background network access, telemetry. The only temp file is the downloaded installer in `%TEMP%\Snapshot-Update\` (deleted if its checksum doesn't match).
 
 ## Uninstall
 
@@ -266,7 +269,7 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 
 Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), Markup, the text prompt, menus, thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
 
-Not covered automatically: hotkey presses, clicking through the Home window, the live drag-and-drop with the ghost image, the tray menu, real recording sessions, the live update request and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
+Not covered automatically: hotkey presses, clicking through the Home window, the live drag-and-drop with the ghost image, the tray menu, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
 
 ## Build
 
