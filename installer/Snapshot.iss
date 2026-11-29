@@ -1,0 +1,74 @@
+; Inno Setup 6 script. Build Snapshot.exe first (.\build.ps1), then: ISCC installer\Snapshot.iss
+; The version is read from Snapshot.exe, which gets it from AppInfo.Version.
+
+#define AppName "Snapshot"
+#define AppExe "Snapshot.exe"
+; ISCC /DSourceExe=<path> packages an exe built elsewhere (build.ps1 -Output).
+#ifndef SourceExe
+  #define SourceExe AddBackslash(SourcePath) + "..\" + AppExe
+#endif
+#define AppVersion GetStringFileInfo(SourceExe, "ProductVersion")
+#define AppUrl "https://github.com/thanaphatpanmas/snapshot"
+
+[Setup]
+; Never change AppId: it is how upgrades and uninstall find an existing installation.
+AppId={{6F3C2A1E-8B4D-4E7A-9C51-2D7E0B9F4A63}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher=Thanaphat Panmas
+AppPublisherURL={#AppUrl}
+AppSupportURL={#AppUrl}/issues
+AppUpdatesURL={#AppUrl}/releases
+VersionInfoVersion={#AppVersion}
+; Per-user install into %LOCALAPPDATA%\Programs: no administrator prompt, same as the portable exe.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+DefaultDirName={autopf}\{#AppName}
+DisableProgramGroupPage=yes
+DisableDirPage=auto
+; Snapshot holds this mutex while running, so Setup asks the user to quit it before replacing or removing files.
+AppMutex={#AppName}.SingleInstance
+CloseApplications=yes
+MinVersion=10.0.15063
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+LicenseFile=..\LICENSE
+SetupIconFile=..\assets\Snapshot.ico
+UninstallDisplayIcon={app}\{#AppExe}
+OutputDir=..\dist
+OutputBaseFilename=Snapshot-Setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+; Inno Setup ships no official Thai translation, so the wizard is English only.
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "startup"; Description: "{cm:AutoStartProgram,{#AppName}}"; GroupDescription: "{cm:AutoStartProgramGroupDescription}"
+
+[Files]
+Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Registry]
+; Same value the app's own "Start when Windows starts" setting writes, so either side can turn it off.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; ValueData: """{app}\{#AppExe}"""; Tasks: startup; Flags: uninsdeletevalue
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// The app may have written the Run value itself even if the "startup" task was not chosen.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}');
+end;

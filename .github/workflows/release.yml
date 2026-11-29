@@ -1,0 +1,69 @@
+name: Release
+
+# Push a tag that matches AppInfo.Version, e.g. `git tag v1.0.0 && git push origin v1.0.0`.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches AppInfo.Version
+        id: version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path src\Common\AppInfo.cs -Pattern 'const string Version = "([^"]+)"'
+          $version = $match.Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match AppInfo.Version $version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Self-tests
+        shell: pwsh
+        run: .\build.ps1 -Test
+
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1
+
+      # Code signing goes here once a certificate is available (see RELEASING.md).
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc /Q installer\Snapshot.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          Compress-Archive -Path Snapshot.exe, LICENSE, README.md -DestinationPath "dist\Snapshot-$version-portable.zip"
+          Copy-Item Snapshot.exe "dist\Snapshot.exe"
+          Get-ChildItem dist -File | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content dist\SHA256SUMS.txt -Encoding ascii
+
+      - name: Release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $start = [Array]::FindIndex($lines, [Predicate[string]]{ param($l) $l -match "^## \[?$([regex]::Escape($version))\]?" })
+          if ($start -lt 0) { throw "CHANGELOG.md has no section for $version" }
+          $end = [Array]::FindIndex($lines, $start + 1, [Predicate[string]]{ param($l) $l -match '^## ' })
+          if ($end -lt 0) { $end = $lines.Length }
+          $notes = $lines[($start + 1)..($end - 1)] + '' + '**SHA256**' + '```' + (Get-Content dist\SHA256SUMS.txt) + '```'
+          $notes | Set-Content release-notes.md -Encoding utf8
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --title "Snapshot ${{ steps.version.outputs.version }}" --notes-file release-notes.md

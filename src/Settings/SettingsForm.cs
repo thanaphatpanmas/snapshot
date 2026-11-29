@@ -40,7 +40,7 @@ class SettingsForm : Form
     {
         working = current.Clone();
 
-        Text = Loc.T("settings.title");
+        Text = Loc.T("settings.title") + " — " + AppInfo.Name + " " + AppInfo.Version;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = false;

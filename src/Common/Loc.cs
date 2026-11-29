@@ -23,11 +23,17 @@ static class Loc
         new[] { "menu.timer.seconds", "{0} seconds", "{0} วินาที" },
         new[] { "menu.openFolder", "Open Screenshots Folder", "เปิดโฟลเดอร์รูปภาพ" },
         new[] { "menu.settings", "Settings…", "ตั้งค่า…" },
+        new[] { "menu.checkUpdates", "Check for Updates…", "ตรวจหาเวอร์ชันใหม่…" },
         new[] { "menu.exit", "Exit", "ออก" },
 
         new[] { "tray.recording", "Recording… press {0} to stop", "กำลังบันทึก… กด {0} เพื่อหยุด" },
         new[] { "notify.error", "Something went wrong", "เกิดข้อผิดพลาด" },
         new[] { "notify.hotkeyConflict", "Another program already uses: {0}. Change them in Settings.", "โปรแกรมอื่นใช้ปุ่มลัดนี้อยู่: {0} เปลี่ยนได้ในหน้าตั้งค่า" },
+        new[] { "update.failed", "Couldn't check for updates", "ตรวจหาเวอร์ชันใหม่ไม่สำเร็จ" },
+        new[] { "update.upToDate", "You have the latest version ({0}).", "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว ({0})" },
+        new[] { "update.available", "Version {0} is available (you have {1}).\n\nOpen the download page?", "มีเวอร์ชัน {0} แล้ว (เครื่องนี้ใช้ {1})\n\nเปิดหน้าดาวน์โหลดหรือไม่?" },
+        new[] { "crash.recovered", "Something unexpected went wrong: {0}\n\nSnapshot will keep running. Details were saved to:\n{1}\n\nPlease report it at {2}", "เกิดข้อผิดพลาดที่ไม่คาดคิด: {0}\n\nSnapshot ยังทำงานต่อได้ รายละเอียดถูกบันทึกไว้ที่:\n{1}\n\nช่วยแจ้งปัญหาได้ที่ {2}" },
+        new[] { "crash.fatal", "Snapshot has to close: {0}\n\nDetails were saved to:\n{1}\n\nPlease report it at {2}", "Snapshot ต้องปิดตัวลง: {0}\n\nรายละเอียดถูกบันทึกไว้ที่:\n{1}\n\nช่วยแจ้งปัญหาได้ที่ {2}" },
         new[] { "recording.failed", "Recording failed", "บันทึกหน้าจอไม่สำเร็จ" },
 
         new[] { "countdown", "Capturing in {0}…", "จะจับภาพใน {0}…" },

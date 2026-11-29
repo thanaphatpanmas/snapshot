@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Self-tests
+        shell: pwsh
+        run: .\build.ps1 -Test
+
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Upload test renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-renders
+          path: tests/out/
+          retention-days: 7

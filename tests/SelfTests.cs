@@ -39,6 +39,7 @@ static class SelfTests
         Run("Screen capture", TestScreenCapture);
         Run("Shutter sound", TestShutterSound);
         Run("OCR", TestOcr);
+        Run("Update check", TestUpdateChecker);
         Run("Rendered forms", TestRenderedForms);
 
         Console.WriteLine();
@@ -333,6 +334,20 @@ static class SelfTests
                 Console.WriteLine("  skip " + error.Message);
             }
         }
+    }
+
+    static void TestUpdateChecker()
+    {
+        Check(UpdateChecker.ParseTag("v1.2") == new Version(1, 2, 0) && UpdateChecker.ParseTag("1.2.3-beta") == new Version(1, 2, 3), "parses v-prefixed and pre-release tags");
+        Check(UpdateChecker.ParseTag("latest") == null && UpdateChecker.ParseTag(null) == null, "rejects tags that are not versions");
+        Check(UpdateChecker.ParseTag(AppInfo.Version) != null, "AppInfo.Version is a valid version");
+
+        string page = AppInfo.RepositoryUrl + "/releases/tag/v99.0.0";
+        UpdateChecker.Release newer = UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"" + page + "\",\"assets\":[]}");
+        Check(newer != null && newer.PageUrl == page && UpdateChecker.IsNewerThanCurrent(newer), "a higher release is offered");
+        UpdateChecker.Release same = UpdateChecker.ParseRelease("{\"tag_name\":\"v" + AppInfo.Version + "\",\"html_url\":\"" + page + "\"}");
+        Check(!UpdateChecker.IsNewerThanCurrent(same) && !UpdateChecker.IsNewerThanCurrent(null), "the same version or no release is not offered");
+        Check(UpdateChecker.ParseRelease("{\"tag_name\":\"v99.0.0\",\"html_url\":\"https://example.com/x\"}") == null, "ignores a page outside this repository");
     }
 
     static void TestRenderedForms()

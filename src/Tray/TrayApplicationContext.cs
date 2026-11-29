@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 // Owns everything that lives in the notification area: icon, menu, global hotkeys and the settings dialog.
@@ -30,7 +31,7 @@ class TrayApplicationContext : ApplicationContext
         controller.RecordingStateChanged += UpdateRecordingState;
 
         trayIcon.Icon = idleIcon;
-        trayIcon.Text = AppInfo.Name;
+        trayIcon.Text = TrayTitle;
         RebuildMenu();
         trayIcon.Visible = true;
         RegisterHotkeys();
@@ -75,6 +76,7 @@ class TrayApplicationContext : ApplicationContext
         menu.Items.Add(CreateTimerMenu());
         menu.Items.Add(Loc.T("menu.openFolder"), null, delegate { OpenSaveFolder(); });
         menu.Items.Add(Loc.T("menu.settings"), null, delegate { OpenSettings(); });
+        menu.Items.Add(Loc.T("menu.checkUpdates"), null, delegate { CheckForUpdates(); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Loc.T("menu.exit"), null, delegate { ExitThread(); });
 
@@ -184,10 +186,39 @@ class TrayApplicationContext : ApplicationContext
         }
     }
 
+    static string TrayTitle
+    {
+        get { return AppInfo.Name + " " + AppInfo.Version; }
+    }
+
+    void CheckForUpdates()
+    {
+        Task.Factory.StartNew(() => UpdateChecker.FetchLatest())
+            .ContinueWith(task => ShowUpdateResult(task), TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    void ShowUpdateResult(Task<UpdateChecker.Release> task)
+    {
+        if (task.IsFaulted)
+        {
+            ShowNotification(Loc.T("update.failed"), task.Exception.GetBaseException().Message);
+            return;
+        }
+        UpdateChecker.Release release = task.Result;
+        if (!UpdateChecker.IsNewerThanCurrent(release))
+        {
+            ShowNotification(AppInfo.Name, string.Format(Loc.T("update.upToDate"), AppInfo.Version));
+            return;
+        }
+        string question = string.Format(Loc.T("update.available"), release.Version, AppInfo.Version);
+        if (MessageBox.Show(question, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            Process.Start(new ProcessStartInfo(release.PageUrl) { UseShellExecute = true });
+    }
+
     void UpdateRecordingState(bool isRecording)
     {
         trayIcon.Icon = isRecording ? recordingIcon : idleIcon;
-        trayIcon.Text = isRecording ? string.Format(Loc.T("tray.recording"), settings.GetHotkey(CaptureAction.Record)) : AppInfo.Name;
+        trayIcon.Text = isRecording ? string.Format(Loc.T("tray.recording"), settings.GetHotkey(CaptureAction.Record)) : TrayTitle;
         if (recordItem != null)
             recordItem.Text = Loc.T(isRecording ? "action.StopRecording" : "action.Record");
     }

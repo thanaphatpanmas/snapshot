@@ -3,7 +3,7 @@
 A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. Everything lives in the notification area; there is no main window.
 
 - Language/runtime: C# 5 on .NET Framework 4.x (WinForms), compiled with the `csc.exe` that ships with Windows — nothing to install. C# 6+ syntax (`?.`, `$""`, `=>` members) is unavailable with this compiler.
-- Output: one portable `Snapshot.exe`. There is no installer.
+- Output: one portable `Snapshot.exe` (version, icon and manifest embedded), optionally wrapped in a per-user Inno Setup installer. Releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 
 ## Features and defaults
 
@@ -32,7 +32,7 @@ After a capture: the file is saved, optionally copied to the clipboard, a shutte
 
 ```mermaid
 flowchart TD
-    Main["Program.Main<br/>DPI awareness, single instance, UI sync context"] --> Tray["TrayApplicationContext<br/>tray icon, menu, hotkeys, Settings dialog"]
+    Main["Program.Main<br/>single instance, crash reporting, UI sync context"] --> Tray["TrayApplicationContext<br/>tray icon, menu, hotkeys, Settings dialog"]
     Tray --> Hotkeys["HotkeyWindow<br/>RegisterHotKey → WM_HOTKEY"]
     Tray --> Settings["SettingsForm ↔ AppSettings ↔ SettingsStore (settings.ini)"]
     Hotkeys --> Controller["CaptureController<br/>one capture end to end"]
@@ -70,10 +70,11 @@ The screen is frozen **before** the selector appears, so the saved image never c
 
 [Project Root]/
 ├── src/
-│   ├── Program.cs                      # Entry point: per-monitor-v2 DPI awareness, single-instance mutex, UI synchronisation context
+│   ├── Program.cs                      # Entry point: single-instance mutex, unhandled-error log + message, UI synchronisation context
+│   ├── AssemblyInfo.cs                 # Exe version/product details shown in Explorer; version comes from AppInfo.Version
 │   │
 │   ├── Common/                         # Shared building blocks with no feature logic of their own
-│   │   ├── AppInfo.cs                  # App name (mutex, registry value, AppData folder) and settings file path — the one place to rename the app
+│   │   ├── AppInfo.cs                  # App name (mutex, registry value, AppData folder), version, repository URL, settings and crash-log paths — the one place to rename or version the app
 │   │   ├── NativeMethods.cs            # All user32/gdi32/dwmapi P/Invoke declarations
 │   │   ├── DisplayScale.cs             # System DPI factor for sizes that are written in pixels
 │   │   ├── Loc.cs                      # English/Thai strings, one row per key so a translation can't be half-missing
@@ -90,8 +91,9 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   │
 │   ├── Tray/                           # The always-running shell of the app
 │   │   ├── TrayApplicationContext.cs   # Tray icon + menu, hotkey (re)registration, opens Settings, applies and saves changes
-│   │   ├── TrayIcons.cs                # Idle and recording icons drawn at runtime (no .ico resource)
-│   │   └── HotkeyWindow.cs             # Hidden window that receives WM_HOTKEY
+│   │   ├── TrayIcons.cs                # Idle and recording tray icons drawn at runtime at the exact tray size
+│   │   ├── HotkeyWindow.cs             # Hidden window that receives WM_HOTKEY
+│   │   └── UpdateChecker.cs            # "Check for Updates": asks the GitHub releases API on click only, compares with AppInfo.Version
 │   │
 │   ├── Capture/                        # Taking a still picture or text from the screen
 │   │   ├── CaptureController.cs        # Orchestrates delay → capture → save → clipboard/sound → thumbnail; also OCR and recording start
@@ -123,10 +125,23 @@ The screen is frozen **before** the selector appears, so the saved image never c
 ├── tests/
 │   └── SelfTests.cs                    # Console harness: asserts logic, renders forms to tests/out/*.png; run with `build.ps1 -Test`
 │
-├── build.ps1                           # Compiles src/**/*.cs → Snapshot.exe (or tests → SelfTests.exe with -Test)
-├── Snapshot.exe                        # Built artifact, committed so the tool runs without a build step
+├── assets/
+│   ├── Snapshot.ico                    # Exe and installer icon (16–256 px), committed
+│   ├── make-icon.ps1                   # Regenerates Snapshot.ico; run only when the design changes
+│   └── Snapshot.manifest               # Embedded app manifest: per-monitor-v2 DPI, asInvoker, Windows 10/11
+│
+├── installer/
+│   └── Snapshot.iss                    # Inno Setup script: per-user install, Start menu, optional startup, uninstaller → dist/
+│
+├── .github/
+│   ├── workflows/ci.yml                # Self-tests + build on every push and pull request
+│   ├── workflows/release.yml           # On a v* tag: test, build exe + installer, SHA256SUMS, GitHub release
+│   └── ISSUE_TEMPLATE/                 # Bug report (asks for version, Windows, displays, crash log) and feature request
+│
+├── build.ps1                           # Compiles src/**/*.cs → Snapshot.exe (or tests → SelfTests.exe with -Test; -Output to build elsewhere)
+├── README.md · CHANGELOG.md · PRIVACY.md · RELEASING.md · LICENSE
 ├── ARCHITECTURE.md                     # Authoritative file-placement and data-footprint rules
-└── .gitignore                          # Ignores tests/out and the test executable
+└── .gitignore                          # Ignores build outputs: Snapshot.exe, tests/out, the test executable, dist/
 ```
 
 **Adding a feature:** put it in the folder that owns its responsibility; create a new folder only when two or more files would share a responsibility no existing folder owns. Anything used by two or more feature folders moves to `Common/`. Every user-visible string goes through `Loc.T` and must exist in both languages (the self-test scans the source and fails otherwise).
@@ -150,16 +165,24 @@ Where the tool reads, writes or registers anything once it is running. This is t
     └── settings.ini                    # Key=Value lines: save folder, file name template, format, JPEG quality, clipboard/sound/cursor/magnifier flags,
                                         # timer delay, language, recording options, one Hotkey.<Action> line per action.
                                         # Created the first time a setting changes; unreadable lines fall back to defaults
+    └── crash.log                       # Written only after an unexpected error (time, version, Windows version, stack trace);
+                                        # started afresh once it passes 256 KB; never sent anywhere
 
-[Wherever Snapshot.exe is placed]/
-└── Snapshot.exe                        # Portable; reads no sidecar files
+[Wherever Snapshot.exe is placed]/    # Portable copy: anywhere. Installer: %LOCALAPPDATA%\Programs\Snapshot\ (default, per user)
+                                        # or C:\Program Files\Snapshot\ ("Install for all users" or /ALLUSERS; asks for admin)
+├── Snapshot.exe                        # Reads no sidecar files
+├── LICENSE.txt                         # Installer only
+└── unins000.exe / .dat                 # Installer only: the uninstaller
 ```
 
 ```text
 # Registered with Windows
 
 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
-└── Snapshot = "<path>\Snapshot.exe"     # Written only while "Start when Windows starts" is ticked; unticking deletes the value
+└── Snapshot = "<path>\Snapshot.exe"     # Written only while "Start when Windows starts" is ticked (or the installer's startup task); unticking or uninstalling deletes the value
+
+HKEY_CURRENT_USER (per user) or HKEY_LOCAL_MACHINE (all users)\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2A1E-…}_is1
+                                        # Installer only: the "Installed apps" entry, removed by the uninstaller
 
 # Process-scoped — released on exit
 
@@ -177,10 +200,13 @@ Windows session/
 | Clipboard | Only when asked: "also copy to clipboard", thumbnail → Copy, Markup → Copy, OCR text, colour picker (`C`) |
 | Other programs | Drag hands over the **file path** (`FileDrop`, copy effect); click/Open uses the shell's default for the file type; Show in Folder starts `explorer.exe`; MP4 starts `ffmpeg.exe` as a child that exits with the recording |
 | Windows services | OCR uses the on-device Windows OCR engine (no network); needs an OCR language installed in Windows |
+| Network | Only when the user clicks **Check for Updates**: one HTTPS GET to `api.github.com/repos/thanaphatpanmas/snapshot/releases/latest`; "Yes" opens the release page in the browser |
 
-**Not used:** network, temp files, logs, telemetry.
+**Not used:** background network access, temp files, telemetry.
 
 ## Uninstall
+
+Installed with the installer: **Settings → Apps → Installed apps → Snapshot → Uninstall** (removes the exe, shortcuts and the Run value). Portable copy:
 
 1. Untick "Start when Windows starts" in Settings (removes the Run value), then quit from the tray icon.
 2. Delete `Snapshot.exe`.
@@ -195,7 +221,9 @@ Windows session/
 - **MP4 and GIF sizes** are rounded down to even dimensions (encoder requirement).
 - **Recording blocks other captures**: while recording, the record hotkey only stops it.
 - **Thumbnails use the system DPI** (`GetDpiForSystem`) and always appear on the primary screen.
-- Requires Windows 10 1703 or later (per-monitor v2 DPI awareness).
+- Requires Windows 10 1703 or later (per-monitor v2 DPI awareness, declared in `assets/Snapshot.manifest`).
+- **Unhandled errors** on the UI thread are logged and shown, and the app keeps running; errors on other threads are logged and shown before the process ends.
+- **Not code-signed yet**, so SmartScreen warns on first download; see RELEASING.md for signing options.
 
 ## Testing
 
@@ -203,12 +231,14 @@ Windows session/
 .\build.ps1 -Test
 ```
 
-Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, and rendering of Settings, Markup, thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation).
+Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, and rendering of Settings, Markup, thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation).
 
-Not covered automatically: hotkey presses, the live drag-and-drop with the ghost image, the tray menu, and real recording sessions — try these by hand after a change.
+Not covered automatically: hotkey presses, the live drag-and-drop with the ghost image, the tray menu, real recording sessions, the live update request and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
 
 ## Build
 
 ```powershell
-.\build.ps1
+.\build.ps1                       # Snapshot.exe in the repository root
+.\build.ps1 -Output dist\x.exe    # elsewhere, e.g. while Snapshot.exe is running
+ISCC installer\Snapshot.iss       # installer → dist\ (needs Inno Setup 6)
 ```

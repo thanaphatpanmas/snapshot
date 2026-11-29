@@ -1,4 +1,4 @@
-param([switch]$Test)
+param([switch]$Test, [string]$Output)
 
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $compiler = Join-Path $framework 'csc.exe'
@@ -7,6 +7,7 @@ $references = @(
     'System.Drawing.dll',
     'Microsoft.CSharp.dll',
     'Microsoft.VisualBasic.dll',
+    'System.Web.Extensions.dll',
     (Join-Path $framework 'System.Runtime.WindowsRuntime.dll')
 ) | ForEach-Object { "/reference:$_" }
 
@@ -16,12 +17,15 @@ if ($Test) {
     $sources = @($sources | Where-Object { $_.Name -ne 'Program.cs' }) + (Get-Item "$PSScriptRoot\tests\SelfTests.cs")
     $target = 'exe'
     $output = "$PSScriptRoot\tests\SelfTests.exe"
+    $resources = @()
 } else {
     $target = 'winexe'
-    $output = "$PSScriptRoot\Snapshot.exe"
+    # -Output lets CI (or a build while Snapshot.exe is running) write somewhere else.
+    $output = if ($Output) { $Output } else { "$PSScriptRoot\Snapshot.exe" }
+    $resources = @("/win32icon:$PSScriptRoot\assets\Snapshot.ico", "/win32manifest:$PSScriptRoot\assets\Snapshot.manifest")
 }
 
-& $compiler /nologo /codepage:65001 /target:$target /out:$output @references ($sources | ForEach-Object { $_.FullName })
+& $compiler /nologo /codepage:65001 /target:$target /out:$output @references @resources ($sources | ForEach-Object { $_.FullName })
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($Test) {
     # The tests read src\ and write tests\out\ relative to the repository root.

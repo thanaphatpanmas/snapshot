@@ -1,0 +1,39 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Snapshot version
+      description: Hover over the tray icon, or see the Settings window title.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type `winver`, press Enter.
+      placeholder: "Windows 11 24H2 (26100)"
+    validations:
+      required: true
+  - type: input
+    id: displays
+    attributes:
+      label: Displays
+      description: Number of monitors and their scaling (Settings → System → Display).
+      placeholder: "2 monitors: 150% and 100%"
+  - type: textarea
+    id: crashlog
+    attributes:
+      label: Crash log
+      description: If Snapshot showed an error, paste `%APPDATA%\Snapshot\crash.log` here. Check it first; it contains file paths from your PC.
+      render: text
