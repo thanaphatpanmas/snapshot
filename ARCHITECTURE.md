@@ -93,7 +93,7 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   ├── Common/                         # Shared building blocks with no feature logic of their own
 │   │   ├── AppInfo.cs                  # App name (mutex, registry value, AppData folder), version, repository URL, settings and crash-log paths — the one place to rename or version the app
 │   │   ├── NativeMethods.cs            # All user32/gdi32/dwmapi P/Invoke declarations
-│   │   ├── DisplayScale.cs             # System DPI factor for sizes that are written in pixels
+│   │   ├── DisplayScale.cs             # Live DPI factor of the display windows open on, for sizes written in pixels
 │   │   ├── Loc.cs                      # English/Thai strings, one row per key so a translation can't be half-missing
 │   │   ├── NonActivatingPopupForm.cs   # Base for popups that must not steal focus; optional click-through
 │   │   ├── ClipboardHelper.cs          # Clipboard writes with retry (image, text, file)
@@ -101,9 +101,9 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   │   └── RecentCaptures.cs           # The last 30 files this app saved (recent.txt), newest first; feeds Home → Recent
 │   │
 │   ├── Ui/                             # Fluent-style building blocks shared by every window; no feature logic
-│   │   ├── Theme.cs                    # Light/dark + accent from the Windows settings, palette, fonts, DWM title bar/corners, rounded drawing
+│   │   ├── Theme.cs                    # Light/dark (App theme setting or Windows) + accent, palette, Windows 11 type ramp, DWM title bar/corners, rounded drawing
 │   │   ├── Glyphs.cs                   # Segoe Fluent Icons / MDL2 code points by name (+ one per CaptureAction)
-│   │   ├── ThemedForm.cs               # Base window: theme colours and Fluent title bar
+│   │   ├── ThemedForm.cs               # Base window: theme colours, Fluent title bar, reports a move to a display with another scale
 │   │   ├── ThemedButton.cs             # Standard / accent / subtle button with optional icon and selected state (also nav items)
 │   │   ├── CardButton.cs               # Clickable card for tiles (Capture actions, Recent captures)
 │   │   ├── ToggleSwitch.cs             # On/off switch (a CheckBox underneath)
@@ -268,7 +268,7 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 - **GIF quality** — a fixed 252-colour palette without dithering keeps encoding cheap and streaming; photos look banded, UI recordings look fine. For smoother or smaller output use MP4 (needs `ffmpeg.exe` on PATH; the option is hidden otherwise).
 - **MP4 and GIF sizes** are rounded down to even dimensions (encoder requirement).
 - **Recording blocks other captures**: while recording, the record hotkey only stops it.
-- **Thumbnails use the system DPI** (`GetDpiForSystem`) and always appear on the primary screen.
+- **Thumbnails, the editor and other windows use the current scale**: that of the display Home last opened on (or the primary display), not each one's own display. Only Home is rebuilt when it moves to a display with another scale. Thumbnails always appear on the primary screen.
 - Requires Windows 10 1703 or later (per-monitor v2 DPI awareness, declared in `assets/Snapshot.manifest`).
 - **Unhandled errors** on the UI thread are logged and shown, and the app keeps running; errors on other threads are logged and shown before the process ends.
 - **Not code-signed yet**, so SmartScreen warns on first download; see RELEASING.md for signing options.

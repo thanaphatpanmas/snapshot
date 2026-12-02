@@ -208,7 +208,7 @@ class ThumbnailForm : NonActivatingPopupForm
     void DrawRecordingBadge(Graphics graphics)
     {
         string label = Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant();
-        using (var font = new Font("Segoe UI Semibold", 7.5f))
+        using (var font = Theme.PointFont("Segoe UI Semibold", 7.5f))
         {
             Size textSize = TextRenderer.MeasureText(label, font);
             int inset = DisplayScale.Scale(6);

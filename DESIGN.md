@@ -6,7 +6,7 @@ The goal: each app looks like a page of the system's own Settings app, so it fee
 
 ## Principles
 
-1. **Native first.** Use the system's fonts, icons, light/dark mode and accent colour. Never ship a custom theme or brand colour inside the UI.
+1. **Native first.** Use the system's fonts, icons, light/dark mode and accent colour. Never ship a custom theme or brand colour inside the UI. The only theme choice is light or dark (or the system's).
 2. **Quiet utility.** The app lives in the notification area (Windows) or the menu bar (macOS). Its window is for setup and detail. The common action takes one click from the tray/menu-bar icon.
 3. **Changes apply at once.** No OK/Cancel. A value that isn't valid shows its error on its own card and is not applied.
 4. **Nothing changes by accident.** The mouse wheel or trackpad scroll moves the page. It never changes a slider, number box or closed drop-down.
@@ -15,11 +15,11 @@ The goal: each app looks like a page of the system's own Settings app, so it fee
 
 ## Units
 
-All sizes are in device-independent units: **px at 96 DPI** on Windows (multiply by the system scale, `DisplayScale.Scale`) and **points** on macOS. Font sizes on Windows are in WinForms points (10 pt ≈ 13 px), which is why they line up with the macOS sizes below.
+All sizes are in device-independent units: **px at 96 DPI** on Windows (multiply by the scale of the display the window is on, `DisplayScale.Scale`) and **points** on macOS. Windows font sizes are px too, the same type ramp as Windows 11 Settings.
 
 ## Colour
 
-Colours follow the system light/dark setting, read when the app starts or a window opens. macOS uses the semantic system colours, which already have these values.
+Colours follow the app's **App theme** setting: *Use system setting* (the default: the Windows light/dark setting, read when the app starts or a window opens), *Light* or *Dark*. macOS uses the semantic system colours, which already have these values.
 
 | Token | Light | Dark | Use | macOS |
 | --- | --- | --- | --- | --- |
@@ -49,11 +49,13 @@ Colours follow the system light/dark setting, read when the app starts or a wind
 
 | Role | Windows (Segoe UI) | macOS (SF Pro) | Use |
 | --- | --- | --- | --- |
-| Title | 20 pt Semibold | 22 pt Bold (`.title`) | Page title, one per page |
-| Subtitle | 13 pt Semibold | 15 pt Semibold (`.title3`) | App name in the navigation pane, dialog headings |
-| BodyStrong | 10 pt Semibold | 13 pt Semibold (`.headline`) | Section headers, the default menu item, display names in the tray flyout |
-| Body | 10 pt | 13 pt (`.body`) | Labels, values, buttons, menu items |
-| Caption | 8.5 pt | 11 pt (`.caption`/`.footnote`) | Descriptions under card titles, notes, version line, small units ("≈ 50 nits") |
+| Title | 28 px Semibold | 22 pt Bold (`.title`) | Page title, one per page |
+| Subtitle | 20 px Semibold | 15 pt Semibold (`.title3`) | App name in the navigation pane, dialog headings |
+| BodyStrong | 14 px Semibold | 13 pt Semibold (`.headline`) | Section headers, the default menu item, display names in the tray flyout |
+| Body | 14 px | 13 pt (`.body`) | Labels, values, buttons, menu items |
+| Caption | 12 px | 11 pt (`.caption`/`.footnote`) | Descriptions under card titles, notes, version line, small units ("≈ 50 nits") |
+
+- The Windows sizes are the Windows 11 type ramp, so a page matches a page of Settings next to it. Icon sizes below stay in points (`Theme.PointFont`, scaled the same way).
 
 - Thai text uses the same fonts. Windows falls back to Leelawadee UI and macOS to Thonburi automatically. Allow about 20% more width for Thai labels, and check the Thai renders.
 - Text that can be long (paths, device ids) is cut with an ellipsis, in the middle for paths and at the end for everything else. Notes wrap; titles and card labels stay on one line.
@@ -160,8 +162,8 @@ Colours follow the system light/dark setting, read when the app starts or a wind
 
 - **Single instance.** Launching the app again brings the running copy's window forward. Starting at sign-in (`--startup` / `--background`) stays in the tray.
 - **Errors** show on the card that caused them, in Danger. An unexpected crash is logged and shown once. Ask with a dialog only before replacing or deleting user data.
-- **Language changes** rebuild the open windows on the same page. Theme changes apply to windows opened afterwards.
-- **DPI:** every size goes through the scale factor; nothing is written in raw pixels.
+- **Language changes** rebuild the open windows on the same page. A change of **App theme** replaces the open windows with new ones in the same place, on the same page. A change of the Windows setting (with *Use system setting*) applies to windows opened afterwards.
+- **DPI:** every size goes through the scale factor; nothing is written in raw pixels. The factor is read live from the display a window opens on, never from the DPI Windows fixed at sign-in, which goes stale when the scale changes or displays differ. A window moved to a display with another scale is rebuilt for it once it is dropped there.
 - **Keyboard:** everything reachable with Tab; Esc closes flyouts and full-screen overlays; F5 (Windows) or ⌘R (macOS) refreshes live data.
 
 ## Writing
@@ -180,4 +182,4 @@ Colours follow the system light/dark setting, read when the app starts or a wind
 ## Checking a change
 
 - Render every window and page in **light and dark**, **English and Thai** (Windows: the `-Test` build writes them to `tests/out/*.png`), and look at them before calling a UI change done.
-- Check at 100% and 150% scale, and with the longest real data you expect (long display names, long paths).
+- Check at 100% and 150% scale (also after changing the scale without signing out, and with displays at different scales), and with the longest real data you expect (long display names, long paths).

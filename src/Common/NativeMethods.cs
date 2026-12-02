@@ -9,6 +9,7 @@ static class NativeMethods
     public const int DrawIconNormal = 0x3;
     public const int DwmExtendedFrameBounds = 9;
     public const int DwmCloaked = 14;
+    public const int MonitorDpiEffective = 0;
 
     public delegate bool EnumWindowsCallback(IntPtr windowHandle, IntPtr parameter);
 
@@ -49,7 +50,13 @@ static class NativeMethods
     public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
 
     [DllImport("user32.dll")]
-    public static extern uint GetDpiForSystem();
+    public static extern IntPtr MonitorFromPoint(System.Drawing.Point point, int flags);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr windowHandle);
+
+    [DllImport("shcore.dll")]
+    public static extern int GetDpiForMonitor(IntPtr monitorHandle, int dpiType, out uint dpiX, out uint dpiY);
 
     [DllImport("user32.dll")]
     public static extern bool RegisterHotKey(IntPtr windowHandle, int id, uint modifiers, uint virtualKey);

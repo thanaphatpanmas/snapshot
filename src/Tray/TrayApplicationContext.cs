@@ -32,6 +32,8 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     {
         settings = SettingsStore.Load();
         Loc.Language = settings.Language;
+        Theme.Choice = settings.Theme;
+        Theme.Refresh();
         controller = new CaptureController(settings, ShowNotification);
         controller.RecordingStateChanged += OnRecordingStateChanged;
 
@@ -66,13 +68,42 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     {
         if (home == null || home.IsDisposed)
         {
-            home = new HomeForm(this);
-            home.FormClosed += delegate { OnHomeClosed(); };
+            DisplayScale.UseDisplayAt(Cursor.Position); // it opens centred on the display with the pointer
+            CreateHome();
         }
         if (page.HasValue && home.CurrentPage != page.Value) home.ShowPage(page.Value);
         if (home.WindowState == FormWindowState.Minimized) home.WindowState = FormWindowState.Normal;
         home.Show();
         home.Activate();
+    }
+
+    HomeForm CreateHome()
+    {
+        var form = new HomeForm(this);
+        home = form;
+        form.FormClosed += delegate { if (home == form) OnHomeClosed(); };
+        form.ScaleChanged += ReplaceHome;
+        return form;
+    }
+
+    // Sizes and colours are fixed when a window is built, so a new theme or a display with another scale gets a new
+    // Home window in the same place, on the same page.
+    void ReplaceHome()
+    {
+        HomeForm old = home;
+        if (old == null || old.IsDisposed) return;
+        DisplayScale.UseDpi(NativeMethods.GetDpiForWindow(old.Handle));
+        float ratio = DisplayScale.Factor / old.LayoutFactor;
+        Rectangle bounds = old.WindowState == FormWindowState.Normal ? old.Bounds : old.RestoreBounds;
+
+        HomeForm form = CreateHome();
+        form.StartPosition = FormStartPosition.Manual;
+        form.Bounds = new Rectangle(bounds.Location, new Size((int)(bounds.Width * ratio), (int)(bounds.Height * ratio)));
+        if (old.WindowState == FormWindowState.Maximized) form.WindowState = FormWindowState.Maximized;
+        form.ShowPage(old.CurrentPage);
+        form.Show();
+        old.Close();
+        form.Activate();
     }
 
     void OnHomeClosed()
@@ -211,6 +242,12 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
         {
             hotkeys.UnregisterAll();
             RegisterHotkeys();
+        }
+        if (previous.Theme != changed.Theme)
+        {
+            Theme.Choice = changed.Theme;
+            Theme.Refresh();
+            if (home != null) SynchronizationContext.Current.Post(delegate { ReplaceHome(); }, null);
         }
         if (previous.Language != changed.Language)
         {

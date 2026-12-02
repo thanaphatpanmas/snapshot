@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.3.0] - 2026-12-03
+
+- **App theme** under Settings: Use system setting, Light or Dark. The Home window switches at once
+- Text and spacing now match Windows Settings at any scale: Snapshot reads the display's current scale instead of the one from when you signed in, so it no longer opens too small after a scale change, and Home rebuilds for a display with another scale when you drag it there. Type sizes follow the Windows 11 ramp (14 px text, 28 px page titles)
+
 ## [1.2.0] - 2026-11-29
 
 - Updates install from inside the app: Check for Updates downloads the new installer, verifies its SHA-256 against the release's SHA256SUMS.txt, installs over the current version and restarts Snapshot. Settings are kept. Portable copies still open the download page

@@ -6,7 +6,14 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
 
-// Colours, fonts and window chrome that follow the Windows light/dark setting and accent colour (Windows 11 "Fluent" look).
+enum ThemeChoice
+{
+    System,
+    Light,
+    Dark
+}
+
+// Colours, fonts and window chrome that follow the chosen (or the Windows) light/dark mode and accent colour (Windows 11 "Fluent" look).
 static class Theme
 {
     const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
@@ -19,6 +26,10 @@ static class Theme
     static readonly Color DefaultAccentLight = Color.FromArgb(0, 95, 184);
     static readonly Color DefaultAccentDark = Color.FromArgb(96, 205, 255);
 
+    static float fontFactor;
+    static Font body, bodyStrong, caption, subtitle, title;
+
+    public static ThemeChoice Choice { get; set; }
     public static bool IsDark { get; private set; }
     public static Color Accent { get; private set; }
 
@@ -39,11 +50,12 @@ static class Theme
     public static Color OnAccent { get { return IsDark ? Color.Black : Color.White; } }
     public static Color Danger { get { return IsDark ? Color.FromArgb(255, 153, 164) : Color.FromArgb(196, 43, 28); } }
 
-    public static readonly Font Body = new Font("Segoe UI", 10f);
-    public static readonly Font BodyStrong = new Font("Segoe UI Semibold", 10f);
-    public static readonly Font Caption = new Font("Segoe UI", 8.5f);
-    public static readonly Font Subtitle = new Font("Segoe UI Semibold", 13f);
-    public static readonly Font Title = new Font("Segoe UI Semibold", 20f);
+    // The Windows 11 type ramp (as in Settings), in pixels at 96 DPI.
+    public static Font Body { get { UpdateFonts(); return body; } }
+    public static Font BodyStrong { get { UpdateFonts(); return bodyStrong; } }
+    public static Font Caption { get { UpdateFonts(); return caption; } }
+    public static Font Subtitle { get { UpdateFonts(); return subtitle; } }
+    public static Font Title { get { UpdateFonts(); return title; } }
     public static readonly string IconFontName = FindIconFont();
 
     static Theme()
@@ -54,7 +66,7 @@ static class Theme
     // Re-reads the Windows settings; windows opened afterwards use the new values.
     public static void Refresh()
     {
-        IsDark = ReadAppsUseDarkTheme();
+        IsDark = Choice == ThemeChoice.System ? ReadAppsUseDarkTheme() : Choice == ThemeChoice.Dark;
         Accent = ReadAccent(IsDark);
     }
 
@@ -67,7 +79,30 @@ static class Theme
 
     public static Font IconFont(float size)
     {
-        return new Font(IconFontName, size);
+        return PointFont(IconFontName, size);
+    }
+
+    // Points at the scale of the display the windows are on (a plain point size would use the sign-in DPI).
+    public static Font PointFont(string family, float points)
+    {
+        return new Font(family, points * 96f / 72f * DisplayScale.Factor, GraphicsUnit.Pixel);
+    }
+
+    // Fonts already handed to controls stay in use, so the ones for a previous scale are left to the garbage collector.
+    static void UpdateFonts()
+    {
+        if (fontFactor == DisplayScale.Factor) return;
+        fontFactor = DisplayScale.Factor;
+        body = PixelFont("Segoe UI", 14);
+        bodyStrong = PixelFont("Segoe UI Semibold", 14);
+        caption = PixelFont("Segoe UI", 12);
+        subtitle = PixelFont("Segoe UI Semibold", 20);
+        title = PixelFont("Segoe UI Semibold", 28);
+    }
+
+    static Font PixelFont(string family, int pixelsAt96Dpi)
+    {
+        return new Font(family, pixelsAt96Dpi * fontFactor, GraphicsUnit.Pixel);
     }
 
     // Dark/light title bar, a caption that blends into the window background, and rounded corners on Windows 11.

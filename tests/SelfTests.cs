@@ -108,6 +108,7 @@ static class SelfTests
             settings.RecordFormat = RecordingFormat.Mp4;
             settings.RecordFramesPerSecond = 20;
             settings.RecordMaxSeconds = 90;
+            settings.Theme = ThemeChoice.Dark;
             settings.SetHotkey(CaptureAction.Region, new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt, Keys.F9));
 
             SettingsStore.Save(settings, path);
@@ -117,15 +118,17 @@ static class SelfTests
             Check(loaded.CopyToClipboard && !loaded.PlayShutterSound && loaded.IncludeCursor && loaded.ShowMagnifier && loaded.DelaySeconds == 5, "round-trips flags and delay");
             Check(!AppSettings.CreateDefault().ShowMagnifier && !AppSettings.CreateDefault().IncludeCursor, "magnifier and cursor are off by default");
             Check(loaded.Language == "th" && loaded.RecordFormat == RecordingFormat.Mp4 && loaded.RecordFramesPerSecond == 20 && loaded.RecordMaxSeconds == 90, "round-trips language and recording options");
+            Check(AppSettings.CreateDefault().Theme == ThemeChoice.System && loaded.Theme == ThemeChoice.Dark, "the theme follows Windows by default and round-trips");
             Check(loaded.GetHotkey(CaptureAction.Region).Equals(new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt, Keys.F9)), "round-trips a custom hotkey");
 
-            File.WriteAllLines(path, new[] { "JpegQuality=999", "DelaySeconds=abc", "Hotkey.Region=nonsense", "Language=fr", "garbage line", "Format=Gif", "RecordFramesPerSecond=0" });
+            File.WriteAllLines(path, new[] { "JpegQuality=999", "DelaySeconds=abc", "Hotkey.Region=nonsense", "Language=fr", "garbage line", "Format=Gif", "RecordFramesPerSecond=0", "Theme=5" });
             AppSettings defaults = AppSettings.CreateDefault();
             AppSettings repaired = SettingsStore.Load(path);
             Check(repaired.JpegQuality == 100, "clamps an out-of-range number");
             Check(repaired.DelaySeconds == defaults.DelaySeconds && repaired.Language == defaults.Language && repaired.Format == defaults.Format, "ignores unparsable values");
             Check(repaired.GetHotkey(CaptureAction.Region).Equals(defaults.GetHotkey(CaptureAction.Region)), "ignores an invalid hotkey");
             Check(repaired.RecordFramesPerSecond == 1, "clamps frames per second to at least 1");
+            Check(repaired.Theme == defaults.Theme, "ignores a theme that isn't one of the choices");
             Check(SettingsStore.Load(path + ".missing").SaveFolder == defaults.SaveFolder, "a missing file yields defaults");
 
             AppSettings copy = settings.Clone();

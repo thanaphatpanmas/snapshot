@@ -22,6 +22,7 @@ class SettingsPage : StackPanel
     readonly ThemedComboBox formatBox = new ThemedComboBox();
     readonly NumberBox jpegQualityBox = new NumberBox { Minimum = 1, Maximum = 100 };
     readonly ThemedComboBox languageBox = new ThemedComboBox();
+    readonly ThemedComboBox themeBox = new ThemedComboBox();
     readonly ToggleSwitch startupSwitch = new ToggleSwitch();
     readonly ToggleSwitch cursorSwitch = new ToggleSwitch();
     readonly ToggleSwitch magnifierSwitch = new ToggleSwitch();
@@ -87,6 +88,10 @@ class SettingsPage : StackPanel
         languageBox.Items.AddRange(new object[] { "English", "ไทย" });
         AddCard(Glyphs.Globe, "settings.language", null, Sized(languageBox, NarrowEditor));
         languageBox.SelectedIndexChanged += delegate { Apply(); };
+
+        themeBox.Items.AddRange(new object[] { Loc.T("settings.themeSystem"), Loc.T("settings.themeLight"), Loc.T("settings.themeDark") });
+        AddCard(Glyphs.Palette, "settings.theme", Loc.T("settings.themeHint"), Sized(themeBox, NarrowEditor));
+        themeBox.SelectedIndexChanged += delegate { Apply(); };
 
         AddCard(Glyphs.Power, "settings.startup", null, startupSwitch);
         startupSwitch.CheckedChanged += delegate { if (!isLoading) StartupRegistration.SetEnabled(startupSwitch.Checked); };
@@ -187,6 +192,7 @@ class SettingsPage : StackPanel
         jpegQualityBox.Value = working.JpegQuality;
         jpegQualityBox.Enabled = working.Format == ImageFileFormat.Jpg;
         languageBox.SelectedIndex = working.Language == "th" ? 1 : 0;
+        themeBox.SelectedIndex = (int)working.Theme;
         startupSwitch.Checked = StartupRegistration.IsEnabled;
 
         cursorSwitch.Checked = working.IncludeCursor;
@@ -252,6 +258,7 @@ class SettingsPage : StackPanel
         working.Format = (ImageFileFormat)formatBox.SelectedIndex;
         working.JpegQuality = jpegQualityBox.Value;
         working.Language = languageBox.SelectedIndex == 1 ? "th" : "en";
+        working.Theme = (ThemeChoice)themeBox.SelectedIndex;
         working.IncludeCursor = cursorSwitch.Checked;
         working.ShowMagnifier = magnifierSwitch.Checked;
         working.PlayShutterSound = shutterSwitch.Checked;
