@@ -35,7 +35,7 @@ Screenshots are saved to `Pictures\Screenshots` as PNG, JPG or BMP. The folder, 
 
 Pick one:
 
-- **Installer**: download `Snapshot-Setup-<version>.exe` from [Releases](https://github.com/thanaphatpanmas/snapshot/releases/latest). By default it installs for your user only, without administrator rights, and adds a Start menu entry and an uninstaller. Choose **Install for all users** at the start, or run it with `/ALLUSERS`, to install into `C:\Program Files\Snapshot` instead. Windows will ask for administrator rights.
+- **Installer**: download `Snapshot-Setup-<version>.exe` from [Releases](https://github.com/thanaphatpanmas/snapshot/releases/latest). It installs for all users into `C:\Program Files\Snapshot` (you can pick another folder on the first install), so Windows asks for administrator rights, and adds a Start menu entry and an uninstaller. A copy that an older installer put in your user folder (`%LOCALAPPDATA%\Programs`) is removed, and "Start when Windows starts" stays as it was.
 - **Portable**: download `Snapshot.exe` and run it from anywhere. Turn on **Settings → Start when Windows starts** if you want it there after a reboot.
 
 ### "Windows protected your PC"

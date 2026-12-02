@@ -21,9 +21,9 @@ AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 VersionInfoVersion={#AppVersion}
-; Per-user install into %LOCALAPPDATA%\Programs: no administrator prompt, same as the portable exe.
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; Installs for all users into C:\Program Files\<AppName> by default, so it asks for administrator rights.
+; The folder can be changed on the first install (DisableDirPage=auto); updates keep the folder that was chosen.
+PrivilegesRequired=admin
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -68,6 +68,30 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  PerUserUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2A1E-8B4D-4E7A-9C51-2D7E0B9F4A63}_is1';
+
+// Earlier versions could also install for one user into %LOCALAPPDATA%\Programs. Such a copy is uninstalled first,
+// so only one copy is left. Its uninstaller deletes the "start with Windows" value, so that is put back for the new folder.
+procedure RemovePerUserInstall;
+var
+  Uninstaller: String;
+  HadRunValue: Boolean;
+  ResultCode: Integer;
+begin
+  if not RegQueryStringValue(HKCU, PerUserUninstallKey, 'UninstallString', Uninstaller) then Exit;
+  HadRunValue := RegValueExists(HKCU, RunKey, '{#AppName}');
+  Exec(RemoveQuotes(Uninstaller), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if HadRunValue then
+    RegWriteStringValue(HKCU, RunKey, '{#AppName}', '"' + ExpandConstant('{app}\{#AppExe}') + '" --startup');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then RemovePerUserInstall;
+end;
+
 function IsUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';

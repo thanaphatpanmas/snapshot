@@ -26,17 +26,6 @@ static class UpdateInstaller
         get { return File.Exists(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "unins000.exe")); }
     }
 
-    static bool IsAllUsersInstall
-    {
-        get
-        {
-            string folder = Path.GetDirectoryName(Application.ExecutablePath) + "\\";
-            return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
-                .Select(Environment.GetFolderPath)
-                .Any(root => root.Length > 0 && folder.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase));
-        }
-    }
-
     // Blocking; call it off the UI thread. Returns the verified installer path; throws when the download is incomplete or doesn't match.
     public static string Download(UpdateChecker.Release release)
     {
@@ -59,7 +48,7 @@ static class UpdateInstaller
     // prompt was declined or the installer ended before getting going; true once the installer is running and this app should quit.
     public static bool Launch(string installerPath)
     {
-        string arguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 " + (IsAllUsersInstall ? "/ALLUSERS" : "/CURRENTUSER");
+        const string arguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1";
         Process setup;
         try
         {
@@ -72,7 +61,7 @@ static class UpdateInstaller
         }
         using (setup)
         {
-            // Inno Setup asks for administrator rights itself (for an all-users install); wait until it is past that point.
+            // The installer asks for administrator rights itself (it installs for all users); wait until it is past that point.
             Stopwatch waited = Stopwatch.StartNew();
             while (waited.Elapsed < TimeSpan.FromMinutes(5))
             {

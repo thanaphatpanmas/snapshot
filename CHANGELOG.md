@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.3.1] - 2026-12-03
+
+- The installer installs into `C:\Program Files\Snapshot` by default (you can still pick another folder on the first install) and asks for administrator rights; the "only for me" install into your user folder is gone. A copy an older installer put in `%LOCALAPPDATA%\Programs` is uninstalled during the upgrade, and "Start when Windows starts" is kept
+
 ## [1.3.0] - 2026-12-03
 
 - **App theme** under Settings: Use system setting, Light or Dark. The Home window switches at once

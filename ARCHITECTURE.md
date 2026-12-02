@@ -4,7 +4,7 @@ A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, 
 
 - Language/runtime: C# 5 on .NET Framework 4.x (WinForms), compiled with the `csc.exe` that ships with Windows — nothing to install. C# 6+ syntax (`?.`, `$""`, `=>` members) is unavailable with this compiler.
 - UI: Windows 11 (Fluent) look drawn by the app's own controls in `Ui/`, following the Windows light/dark setting and accent colour. The visual rules shared with the author's other apps are in [DESIGN.md](DESIGN.md).
-- Output: one portable `Snapshot.exe` (version, icon and manifest embedded), optionally wrapped in a per-user Inno Setup installer. Releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
+- Output: one portable `Snapshot.exe` (version, icon and manifest embedded), optionally wrapped in an Inno Setup installer that installs for all users into `C:\Program Files\Snapshot` by default (the folder can be changed on the first install). Releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 
 ## Features and defaults
 
@@ -174,7 +174,7 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   └── Snapshot.manifest               # Embedded app manifest: per-monitor-v2 DPI, asInvoker, Windows 10/11
 │
 ├── installer/
-│   └── Snapshot.iss                    # Inno Setup script: per-user install, Start menu, optional startup, uninstaller → dist/
+│   └── Snapshot.iss                    # Inno Setup script: all-users install (Program Files by default, asks for admin), removes an older per-user copy, Start menu, optional startup, uninstaller → dist/
 │
 ├── .github/
 │   ├── workflows/ci.yml                # Self-tests + build on every push and pull request
@@ -213,8 +213,9 @@ Where the tool reads, writes or registers anything once it is running. This is t
     └── crash.log                       # Written only after an unexpected error (time, version, Windows version, stack trace);
                                         # started afresh once it passes 256 KB; never sent anywhere
 
-[Wherever Snapshot.exe is placed]/    # Portable copy: anywhere. Installer: %LOCALAPPDATA%\Programs\Snapshot\ (default, per user)
-                                        # or C:\Program Files\Snapshot\ ("Install for all users" or /ALLUSERS; asks for admin)
+[Wherever Snapshot.exe is placed]/    # Portable copy: anywhere. Installer: C:\Program Files\Snapshot\ by default (asks for admin);
+                                        # another folder can be chosen on the first install, and updates keep it. There is no per-user install:
+                                        # a copy in %LOCALAPPDATA%\Programs from an older installer is uninstalled by the next one
 ├── Snapshot.exe                        # Reads no sidecar files
 ├── LICENSE.txt                         # Installer only
 └── unins000.exe / .dat                 # Installer only: the uninstaller
@@ -226,7 +227,7 @@ Where the tool reads, writes or registers anything once it is running. This is t
 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
 └── Snapshot = "<path>\Snapshot.exe" --startup  # --startup keeps the Home window closed at sign-in. Written only while "Start when Windows starts" is ticked (or the installer's startup task); unticking or uninstalling deletes the value
 
-HKEY_CURRENT_USER (per user) or HKEY_LOCAL_MACHINE (all users)\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2A1E-…}_is1
+HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2A1E-…}_is1
                                         # Installer only: the "Installed apps" entry, removed by the uninstaller
 
 # Process-scoped — released on exit
