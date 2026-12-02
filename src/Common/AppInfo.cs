@@ -9,6 +9,8 @@ static class AppInfo
     public const string Version = "1.3.0";
 
     public const string RepositoryOwner = "thanaphatpanmas";
+    // The release's installer is <prefix><version>.exe (OutputBaseFilename in the installer script).
+    public const string InstallerPrefix = "Snapshot-Setup-";
     public const string RepositoryName = "snapshot";
 
     public static string RepositoryUrl

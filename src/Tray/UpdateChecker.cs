@@ -73,7 +73,7 @@ static class UpdateChecker
         // JavaScriptSerializer hands JSON arrays back as an ArrayList.
         if (fields.TryGetValue("assets", out assets) && assets is System.Collections.IEnumerable && !(assets is string))
         {
-            string installerName = "Snapshot-Setup-" + version.ToString(3) + ".exe";
+            string installerName = AppInfo.InstallerPrefix + version.ToString(3) + ".exe";
             foreach (object asset in (System.Collections.IEnumerable)assets)
             {
                 var entry = asset as Dictionary<string, object>;

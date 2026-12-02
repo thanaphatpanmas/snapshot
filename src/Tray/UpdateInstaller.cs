@@ -10,7 +10,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 // In-app update: download the release's installer, check it against SHA256SUMS.txt, and hand over to it.
-// The installer waits for this app to quit, installs over it and starts it again (see installer\Snapshot.iss).
+// The installer waits for this app to quit, installs over it and starts it again (see the script in installer\).
 static class UpdateInstaller
 {
     const long MaxInstallerBytes = 100L * 1024 * 1024;
