@@ -72,18 +72,20 @@ const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   PerUserUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3C2A1E-8B4D-4E7A-9C51-2D7E0B9F4A63}_is1';
 
-// Earlier versions could also install for one user into %LOCALAPPDATA%\Programs. Such a copy is uninstalled first,
-// so only one copy is left. Its uninstaller deletes the "start with Windows" value, so that is put back for the new folder.
+// Earlier versions could also install for one user into %LOCALAPPDATA%\Programs. That copy is removed here so only
+// one is left. Its own uninstaller is not used: it finishes in the background and would then delete the "start with
+// Windows" value this setup has just written. The value is moved to the new folder instead.
 procedure RemovePerUserInstall;
 var
-  Uninstaller: String;
-  HadRunValue: Boolean;
-  ResultCode: Integer;
+  OldDir, RunValue: String;
 begin
-  if not RegQueryStringValue(HKCU, PerUserUninstallKey, 'UninstallString', Uninstaller) then Exit;
-  HadRunValue := RegValueExists(HKCU, RunKey, '{#AppName}');
-  Exec(RemoveQuotes(Uninstaller), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  if HadRunValue then
+  if not RegQueryStringValue(HKCU, PerUserUninstallKey, 'InstallLocation', OldDir) then Exit;
+  OldDir := AddBackslash(OldDir);
+  if FileExists(OldDir + '{#AppExe}') then DelTree(OldDir, True, True, True);
+  DeleteFile(ExpandConstant('{userprograms}\{#AppName}.lnk'));
+  DeleteFile(ExpandConstant('{userdesktop}\{#AppName}.lnk'));
+  RegDeleteKeyIncludingSubkeys(HKCU, PerUserUninstallKey);
+  if RegQueryStringValue(HKCU, RunKey, '{#AppName}', RunValue) and (Pos(Lowercase(OldDir), Lowercase(RunValue)) > 0) then
     RegWriteStringValue(HKCU, RunKey, '{#AppName}', '"' + ExpandConstant('{app}\{#AppExe}') + '" --startup');
 end;
 
