@@ -1,9 +1,9 @@
 # Snapshot — Architecture
 
-A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area; a Home window (Capture · Recent · Settings) opens when the app is launched by hand or the tray icon is clicked.
+A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or a left-click on the tray icon opens Home (Capture · Recent · Settings). Right-click opens the tray menu.
 
 - Language/runtime: C# 5 on .NET Framework 4.x (WinForms), compiled with the `csc.exe` that ships with Windows — nothing to install. C# 6+ syntax (`?.`, `$""`, `=>` members) is unavailable with this compiler.
-- UI: Windows 11 (Fluent) look drawn by the app's own controls in `Ui/`, following the Windows light/dark setting and accent colour.
+- UI: Windows 11 (Fluent) look drawn by the app's own controls in `Ui/`, following the Windows light/dark setting and accent colour. The visual rules shared with the author's other apps are in [DESIGN.md](DESIGN.md).
 - Output: one portable `Snapshot.exe` (version, icon and manifest embedded), optionally wrapped in a per-user Inno Setup installer. Releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 
 ## Features and defaults
@@ -28,6 +28,18 @@ After a capture: the file is saved, optionally copied to the clipboard, a shutte
 | Click (screenshot) | Opens the Markup editor |
 | Click (recording) | Opens the file in the default viewer |
 | Right-click | Copy · Open · Markup · Show in Folder · Save As · Move to Recycle Bin · Dismiss |
+
+## Notification area
+
+| Gesture | Result |
+| --- | --- |
+| Single left-click | `TrayApplicationContext` handles `NotifyIcon.MouseClick` and calls `ShowHome(null)` to open or restore Home, keeping the current page if the window already exists. The tray menu's **Open** command uses the same method. |
+| Right-click | WinForms opens the `NotifyIcon.ContextMenuStrip` built by `RebuildMenu`. It contains capture actions, the timer and app commands. |
+| Escape or click outside the menu | Dismisses the menu. |
+
+Closing Home leaves the tray app and its global shortcuts running. **Exit** shuts down the app. Menu rebuilds requested from a menu click are posted to the UI thread so the current handler can finish before its menu is disposed.
+
+After tray changes, check both a pinned icon and one in the hidden-icons flyout. Left-click with Home closed and minimized, right-click to open the menu, and check that Escape and an outside click each dismiss it. Reopen the menu and verify that **Open** brings Home forward.
 
 ## Data flow
 
