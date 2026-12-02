@@ -30,6 +30,9 @@ class SettingCard : Panel
 
     public string Glyph { get; set; }
 
+    // Color.Empty draws the glyph in the text colour; the RGB rows show their channel's colour instead.
+    public Color GlyphColor { get; set; }
+
     // Paths are shortened in the middle so the file name stays visible; other text is cut at the end.
     public bool IsDescriptionPath { get; set; }
 
@@ -65,7 +68,7 @@ class SettingCard : Panel
 
         int padding = DisplayScale.Scale(HorizontalPadding);
         if (!string.IsNullOrEmpty(Glyph))
-            Theme.DrawGlyph(graphics, Glyph, 14f, new Rectangle(padding, 0, DisplayScale.Scale(24), Height), Theme.Text);
+            Theme.DrawGlyph(graphics, Glyph, 14f, new Rectangle(padding, 0, DisplayScale.Scale(24), Height), GlyphColor.IsEmpty ? Theme.Text : GlyphColor);
 
         int textRight = editor != null ? editor.Left - padding : Width - padding;
         int textWidth = Math.Max(10, textRight - TextLeft);

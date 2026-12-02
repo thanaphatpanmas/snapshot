@@ -1,5 +1,7 @@
 # Snapshot — Architecture
 
+> **Last updated:** 2026-12-03
+
 A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or a left-click on the tray icon opens Home (Capture · Recent · Settings). Right-click opens the tray menu.
 
 - Language/runtime: C# 5 on .NET Framework 4.x (WinForms), compiled with the `csc.exe` that ships with Windows — nothing to install. C# 6+ syntax (`?.`, `$""`, `=>` members) is unavailable with this compiler.
@@ -115,6 +117,7 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   │   ├── TileGrid.cs                 # Equal-width tile columns that wrap
 │   │   ├── SettingCard.cs              # One settings row: icon, title, description, editor on the right
 │   │   ├── KeyCaps.cs                  # Draws "Ctrl+Shift+4" as key caps
+│   │   ├── WrappingLabel.cs            # Label that grows to fit wrapped text inside a StackPanel
 │   │   └── TextLabels.cs               # Page title, section header and note labels
 │   │
 │   ├── Home/                           # The main window
@@ -182,8 +185,18 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   └── ISSUE_TEMPLATE/                 # Bug report (asks for version, Windows, displays, crash log) and feature request
 │
 ├── build.ps1                           # Compiles src/**/*.cs → Snapshot.exe (or tests → SelfTests.exe with -Test; -Output to build elsewhere)
+├── docs/
+│   ├── overview.md                     # Thai summary of AGENTS.md and ARCHITECTURE.md; not a source of truth
+│   └── shared-code.md                  # Files shared with Display Control and how a change reaches both (identical in both repositories)
+│
+├── scripts/
+│   └── check-shared.ps1                # Fails when a shared file differs from the sibling repository (identical in both repositories)
+│
 ├── README.md · CHANGELOG.md · PRIVACY.md · RELEASING.md · LICENSE
+├── AGENTS.md                           # Agent workflow, required reads and verification; CLAUDE.md imports it
+├── CLAUDE.md                           # @AGENTS.md
 ├── ARCHITECTURE.md                     # Authoritative file-placement and data-footprint rules
+├── DESIGN.md                           # Visual design rules shared with the author's other Windows/macOS apps (identical in both repositories)
 └── .gitignore                          # Ignores build outputs: Snapshot.exe, tests/out, the test executable, dist/
 ```
 

@@ -14,9 +14,18 @@ static class TextLabels
         return Create(text, Theme.BodyStrong, Theme.Text, new Padding(0, DisplayScale.Scale(20), 0, DisplayScale.Scale(8)));
     }
 
+    // Notes wrap: some explanations are a few sentences long.
     public static Label Note(string text)
     {
-        return Create(text, Theme.Caption, Theme.SecondaryText, new Padding(0, 0, 0, DisplayScale.Scale(8)));
+        return new WrappingLabel
+        {
+            Text = text,
+            Font = Theme.Caption,
+            ForeColor = Theme.SecondaryText,
+            BackColor = Theme.Background,
+            Height = TextRenderer.MeasureText(text.Length == 0 ? "Ag" : text, Theme.Caption).Height + DisplayScale.Scale(4),
+            Margin = new Padding(0, 0, 0, DisplayScale.Scale(8))
+        };
     }
 
     static Label Create(string text, Font font, Color color, Padding margin)

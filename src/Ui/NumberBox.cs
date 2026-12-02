@@ -2,7 +2,8 @@ using System;
 using System.Globalization;
 using System.Windows.Forms;
 
-// Digits-only text box with a range, stepped by the arrow keys or the mouse wheel (replaces NumericUpDown, whose spin buttons can't be themed).
+// Digits-only text box with a range, stepped by the arrow keys (replaces NumericUpDown, whose spin buttons can't be themed).
+// The wheel never changes it, so scrolling the page past it can't change a setting by accident.
 class NumberBox : TextBox
 {
     int minimum;
@@ -45,12 +46,6 @@ class NumberBox : TextBox
         if (e.KeyCode == Keys.Up) { Value = value + 1; e.Handled = true; }
         else if (e.KeyCode == Keys.Down) { Value = value - 1; e.Handled = true; }
         else if (e.KeyCode == Keys.Enter) { Commit(); e.Handled = true; e.SuppressKeyPress = true; }
-    }
-
-    protected override void OnMouseWheel(MouseEventArgs e)
-    {
-        base.OnMouseWheel(e);
-        if (Focused) Value = value + Math.Sign(e.Delta);
     }
 
     protected override void OnLeave(EventArgs e)
