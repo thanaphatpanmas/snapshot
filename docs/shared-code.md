@@ -24,6 +24,7 @@ A file in this list is byte-for-byte the same in both repositories. A change to 
 | `src/Ui/ThemedForm.cs` | Base window and the display-scale change event |
 | `src/Ui/ThemedButton.cs` | Standard, accent and subtle buttons |
 | `src/Ui/ThemedComboBox.cs` | Themed drop-down list |
+| `src/Ui/ThemedMenu.cs` | Themed context menu with icon glyphs |
 | `src/Ui/ToggleSwitch.cs` | On/off switch |
 | `src/Ui/InputFrame.cs` | Text-field frame |
 | `src/Ui/NumberBox.cs` | Digits-only box with a range |
