@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.4.1] - 2026-12-03
+
+- The hand pointer over buttons, drop-downs and switches is now Windows' own, so it no longer shrinks on a display scaled above 100% or ignores the pointer size you chose
+
 ## [1.4.0] - 2026-12-03
 
 - **Run as administrator** under Settings, so you can drag captures into apps running as administrator, such as an administrator terminal (Windows blocks that from normal apps). Turning it on restarts Snapshot, and Windows asks for permission each time Snapshot starts. Turning it off takes effect the next time Snapshot starts
