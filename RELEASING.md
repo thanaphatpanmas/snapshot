@@ -33,7 +33,7 @@ wingetcreate new https://github.com/thanaphatpanmas/snapshot/releases/download/v
 wingetcreate update ThanaphatPanmas.Snapshot --version 1.1.0 --urls https://github.com/thanaphatpanmas/snapshot/releases/download/v1.1.0/Snapshot-Setup-1.1.0.exe --submit
 ```
 
-Suggested answers: PackageIdentifier `ThanaphatPanmas.Snapshot`, InstallerType `inno`, Scope `user`, License `MIT`. A Microsoft reviewer and automated checks validate the pull request. Unsigned installers are accepted, but SmartScreen still warns users.
+Suggested answers: PackageIdentifier `ThanaphatPanmas.Snapshot`, InstallerType `inno`, Scope `machine` (the installer installs for all users), License `MIT`. A Microsoft reviewer and automated checks validate the pull request. Unsigned installers are accepted, but SmartScreen still warns users.
 
 ## Code signing (removes the SmartScreen warning)
 
