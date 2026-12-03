@@ -37,6 +37,7 @@ static class Glyphs
     public const string CheckMark = "\uE73E";
     public const string Globe = "\uE774";
     public const string Power = "\uE7E8";
+    public const string Shield = "\uEA18";
     public const string Pointer = "\uE8B0";
     public const string Zoom = "\uE71E";
     public const string Volume = "\uE767";

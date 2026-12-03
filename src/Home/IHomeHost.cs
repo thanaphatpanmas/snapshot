@@ -6,6 +6,7 @@ interface IHomeHost
     void CaptureFromHome(CaptureAction action);
     void ApplySettings(AppSettings settings);
     void SetHotkeyEditing(bool isEditing);
+    bool SetRunAsAdministrator(bool enabled);
     void CheckForUpdates();
     void OpenSaveFolder();
 }

@@ -264,6 +264,31 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
         if (!isEditing) RegisterHotkeys();
     }
 
+    // Turning it on restarts Snapshot as administrator; returns the setting as it now stands, off again if the prompt was declined.
+    public bool SetRunAsAdministrator(bool enabled)
+    {
+        AppSettings changed = settings.Clone();
+        changed.RunAsAdministrator = enabled;
+        ApplySettings(changed);
+        bool isElevated = Elevation.IsElevated;
+        if (!enabled)
+        {
+            if (isElevated) ShowNotification(AppInfo.Name, Loc.T("notify.adminOffNextStart"));
+            return false;
+        }
+        if (isElevated) return true;
+        if (Elevation.TryStartElevated(Elevation.RestartArgument))
+        {
+            // Called from the switch's own event; quit once it has returned.
+            SynchronizationContext.Current.Post(delegate { ExitThread(); }, null);
+            return true;
+        }
+        changed = settings.Clone();
+        changed.RunAsAdministrator = false;
+        ApplySettings(changed);
+        return false;
+    }
+
     void SaveSettings()
     {
         try

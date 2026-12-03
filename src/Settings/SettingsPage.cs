@@ -15,6 +15,7 @@ class SettingsPage : StackPanel
     readonly AppSettings working;
     readonly Action<AppSettings> apply;
     readonly Action<bool> hotkeyEditingChanged;
+    readonly Func<bool, bool> setRunAsAdministrator;
     bool isLoading;
 
     readonly ThemedButton browseButton = new ThemedButton();
@@ -24,6 +25,7 @@ class SettingsPage : StackPanel
     readonly ThemedComboBox languageBox = new ThemedComboBox();
     readonly ThemedComboBox themeBox = new ThemedComboBox();
     readonly ToggleSwitch startupSwitch = new ToggleSwitch();
+    readonly ToggleSwitch adminSwitch = new ToggleSwitch();
     readonly ToggleSwitch cursorSwitch = new ToggleSwitch();
     readonly ToggleSwitch magnifierSwitch = new ToggleSwitch();
     readonly ToggleSwitch shutterSwitch = new ToggleSwitch();
@@ -39,11 +41,12 @@ class SettingsPage : StackPanel
     SettingCard templateCard;
     SettingCard jpegQualityCard;
 
-    public SettingsPage(AppSettings current, Action<AppSettings> apply, Action<bool> hotkeyEditingChanged, Action checkForUpdates)
+    public SettingsPage(AppSettings current, Action<AppSettings> apply, Action<bool> hotkeyEditingChanged, Func<bool, bool> setRunAsAdministrator, Action checkForUpdates)
     {
         working = current.Clone();
         this.apply = apply;
         this.hotkeyEditingChanged = hotkeyEditingChanged;
+        this.setRunAsAdministrator = setRunAsAdministrator;
         delayValues = DelayChoices.Concat(new[] { working.DelaySeconds }).Distinct().OrderBy(seconds => seconds).ToList();
         Padding = new Padding(DisplayScale.Scale(32), DisplayScale.Scale(24), DisplayScale.Scale(32), DisplayScale.Scale(32));
         MaxContentWidth = 900;
@@ -95,6 +98,9 @@ class SettingsPage : StackPanel
 
         AddCard(Glyphs.Power, "settings.startup", null, startupSwitch);
         startupSwitch.CheckedChanged += delegate { if (!isLoading) StartupRegistration.SetEnabled(startupSwitch.Checked); };
+
+        AddCard(Glyphs.Shield, "settings.runAsAdmin", Loc.T("settings.runAsAdminHint"), adminSwitch);
+        adminSwitch.CheckedChanged += delegate { if (!isLoading) SetRunAsAdministrator(); };
     }
 
     void AddCaptureSection()
@@ -194,6 +200,7 @@ class SettingsPage : StackPanel
         languageBox.SelectedIndex = working.Language == "th" ? 1 : 0;
         themeBox.SelectedIndex = (int)working.Theme;
         startupSwitch.Checked = StartupRegistration.IsEnabled;
+        adminSwitch.Checked = working.RunAsAdministrator;
 
         cursorSwitch.Checked = working.IncludeCursor;
         magnifierSwitch.Checked = working.ShowMagnifier;
@@ -208,6 +215,16 @@ class SettingsPage : StackPanel
         framesPerSecondBox.Value = working.RecordFramesPerSecond;
         maxSecondsBox.Value = working.RecordMaxSeconds;
         UpdatePreview();
+    }
+
+    // Kept out of Apply: the app may restart as administrator, or the prompt may be declined and the switch go back off.
+    void SetRunAsAdministrator()
+    {
+        working.RunAsAdministrator = setRunAsAdministrator(adminSwitch.Checked);
+        if (adminSwitch.Checked == working.RunAsAdministrator) return;
+        isLoading = true;
+        adminSwitch.Checked = working.RunAsAdministrator;
+        isLoading = false;
     }
 
     void ResetHotkeys()

@@ -95,7 +95,7 @@ class HomeForm : ThemedForm
             case HomePage.Recent:
                 return new RecentPage(host);
             case HomePage.Settings:
-                return new SettingsPage(host.Settings, host.ApplySettings, host.SetHotkeyEditing, host.CheckForUpdates);
+                return new SettingsPage(host.Settings, host.ApplySettings, host.SetHotkeyEditing, host.SetRunAsAdministrator, host.CheckForUpdates);
             default:
                 return new CapturePage(host);
         }

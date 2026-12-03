@@ -44,6 +44,7 @@ class AppSettings
     public int DelaySeconds { get; set; }
     public string Language { get; set; }
     public ThemeChoice Theme { get; set; }
+    public bool RunAsAdministrator { get; set; }
     public RecordingFormat RecordFormat { get; set; }
     public int RecordFramesPerSecond { get; set; }
     public int RecordMaxSeconds { get; set; }
@@ -149,6 +150,7 @@ static class SettingsStore
             "DelaySeconds=" + settings.DelaySeconds,
             "Language=" + settings.Language,
             "Theme=" + settings.Theme,
+            "RunAsAdministrator=" + settings.RunAsAdministrator,
             "RecordFormat=" + settings.RecordFormat,
             "RecordFramesPerSecond=" + settings.RecordFramesPerSecond,
             "RecordMaxSeconds=" + settings.RecordMaxSeconds
@@ -181,6 +183,7 @@ static class SettingsStore
             case "DelaySeconds": if (int.TryParse(value, out number)) settings.DelaySeconds = Clamp(number, 0, 60); break;
             case "Language": if (value == "en" || value == "th") settings.Language = value; break;
             case "Theme": ThemeChoice theme = ParseEnum(value, settings.Theme); if (Enum.IsDefined(typeof(ThemeChoice), theme)) settings.Theme = theme; break;
+            case "RunAsAdministrator": if (bool.TryParse(value, out flag)) settings.RunAsAdministrator = flag; break;
             case "RecordFormat": settings.RecordFormat = ParseEnum(value, settings.RecordFormat); break;
             case "RecordFramesPerSecond": if (int.TryParse(value, out number)) settings.RecordFramesPerSecond = Clamp(number, 1, 30); break;
             case "RecordMaxSeconds": if (int.TryParse(value, out number)) settings.RecordMaxSeconds = Clamp(number, 1, 600); break;

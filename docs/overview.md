@@ -21,5 +21,5 @@
 - [Data flow](../ARCHITECTURE.md#data-flow): ลำดับตั้งแต่กด hotkey จนได้ไฟล์และ thumbnail รวมถึงการอัดหน้าจอ
 - [Directory placement patterns](../ARCHITECTURE.md#directory-placement-patterns): ผังไฟล์ทั้งหมด ทิศทาง dependency และที่วางไฟล์ใหม่
 - [Runtime footprint](../ARCHITECTURE.md#runtime-footprint) และ [Uninstall](../ARCHITECTURE.md#uninstall): ไฟล์ registry และ mutex ที่แอปใช้ ติดตั้งที่ `C:\Program Files` เป็นค่าเริ่มต้น และสิ่งที่ถูกลบตอนถอนการติดตั้ง
-- [Decisions and limits](../ARCHITECTURE.md#decisions-and-limits): เหตุผลของการตัดสินใจหลักและข้อจำกัดที่รู้อยู่
+- [Decisions and limits](../ARCHITECTURE.md#decisions-and-limits): เหตุผลของการตัดสินใจหลักและข้อจำกัดที่รู้อยู่ รวมโหมด Run as administrator ที่เปิดแอปใหม่ผ่านหน้าขอสิทธิ์ เพื่อให้ลากภาพไปใส่แอปที่รันแบบผู้ดูแลระบบได้
 - [Testing](../ARCHITECTURE.md#testing) และ [Build](../ARCHITECTURE.md#build): self-test ครอบคลุมอะไร อะไรต้องลองด้วยมือ และคำสั่ง build

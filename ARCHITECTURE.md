@@ -89,12 +89,13 @@ The screen is frozen **before** the selector appears, so the saved image never c
 
 [Project Root]/
 ├── src/
-│   ├── Program.cs                      # Entry point: single-instance mutex, "show Home" signal from a second launch, --startup flag, unhandled-error log + message
+│   ├── Program.cs                      # Entry point: single-instance mutex, "show Home" signal from a second launch, --startup flag, restart as administrator, unhandled-error log + message
 │   ├── AssemblyInfo.cs                 # Exe version/product details shown in Explorer; version comes from AppInfo.Version
 │   │
 │   ├── Common/                         # Shared building blocks with no feature logic of their own
 │   │   ├── AppInfo.cs                  # App name (mutex, registry value, AppData folder), version, repository URL, settings and crash-log paths — the one place to rename or version the app
 │   │   ├── NativeMethods.cs            # All user32/gdi32/dwmapi P/Invoke declarations
+│   │   ├── Elevation.cs                # "Run as administrator": elevated check, restart through the administrator prompt (--restart), rights on the single-instance objects
 │   │   ├── DisplayScale.cs             # Live DPI factor of the display windows open on, for sizes written in pixels
 │   │   ├── Loc.cs                      # English/Thai strings, one row per key so a translation can't be half-missing
 │   │   ├── NonActivatingPopupForm.cs   # Base for popups that must not steal focus; optional click-through
@@ -219,7 +220,7 @@ Where the tool reads, writes or registers anything once it is running. This is t
 %APPDATA%\
 └── Snapshot\
     ├── settings.ini                    # Key=Value lines: save folder, file name template, format, JPEG quality, clipboard/sound/cursor/magnifier flags,
-                                        # timer delay, language, recording options, one Hotkey.<Action> line per action.
+                                        # timer delay, language, run as administrator, recording options, one Hotkey.<Action> line per action.
                                         # Created the first time a setting changes; unreadable lines fall back to defaults
     ├── recent.txt                      # Paths of the last 30 captures, newest first (Home → Recent); rewritten on each capture or delete;
     │                                   # losing it only empties the Recent page
@@ -249,7 +250,8 @@ Windows session/
 ├── Global hotkeys                      # One per action (defaults Ctrl+Shift+1…6); released while a shortcut box in Settings has focus so it can be re-typed;
 │                                       # a combination another program owns is reported in a tray balloon, the rest keep working
 ├── Notification-area icon              # NotifyIcon with the menu; turns into a red dot while recording
-├── Named mutex "Snapshot.SingleInstance" # A second launch sets the event below and exits
+├── Named mutex "Snapshot.SingleInstance" # A second launch sets the event below and exits; a copy started with --restart waits up to 30 s for it instead.
+│                                       # It and the event grant the user, Administrators and SYSTEM, so a normal launch reaches an elevated copy
 ├── Named event "Snapshot.ShowHome"     # Set by a second launch; the running copy opens its Home window
 ├── Named mutex "Snapshot.Updating"     # Created by the installer in update mode once it runs (past UAC); the app quits when it appears,
 │                                       # the installer waits up to 30 s for "Snapshot.SingleInstance" to go, installs, and restarts the app as the user
@@ -285,6 +287,7 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 - **Thumbnails, the editor and other windows use the current scale**: that of the display Home last opened on (or the primary display), not each one's own display. Only Home is rebuilt when it moves to a display with another scale. Thumbnails always appear on the primary screen.
 - Requires Windows 10 1703 or later (per-monitor v2 DPI awareness, declared in `assets/Snapshot.manifest`).
 - **Unhandled errors** on the UI thread are logged and shown, and the app keeps running; errors on other threads are logged and shown before the process ends.
+- **Run as administrator** (Settings, off by default): Windows refuses drags from a normal app into one running as administrator (UIPI), so turning it on restarts Snapshot through the administrator prompt; every later start (sign-in, Start menu, after an update) shows the prompt and hands over to an elevated copy started with `--restart`, which never restarts again. Declining the prompt turns the setting back off, or at start-up keeps the normal copy running. Turning it off takes effect at the next start, since an elevated app cannot start itself un-elevated. While elevated, apps that are not elevated may refuse drags, and if a different administrator account approves the prompt, the elevated copy uses that account's settings and folders.
 - **Not code-signed yet**, so SmartScreen warns on first download; see RELEASING.md for signing options.
 
 ## Testing
@@ -293,9 +296,9 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 .\build.ps1 -Test
 ```
 
-Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), Markup, the text prompt, menus, thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
+Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, when to restart as administrator and the rights on the single-instance mutex, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), Markup, the text prompt, menus, thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
 
-Not covered automatically: hotkey presses, clicking through the Home window, the live drag-and-drop with the ghost image, the tray menu, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
+Not covered automatically: hotkey presses, the administrator prompt and the restart into an elevated copy (and dragging from it into an administrator terminal), clicking through the Home window, the live drag-and-drop with the ghost image, the tray menu, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
 
 ## Build
 

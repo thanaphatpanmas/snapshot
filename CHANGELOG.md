@@ -2,8 +2,9 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-03
 
+- **Run as administrator** under Settings, so you can drag captures into apps running as administrator, such as an administrator terminal (Windows blocks that from normal apps). Turning it on restarts Snapshot, and Windows asks for permission each time Snapshot starts. Turning it off takes effect the next time Snapshot starts
 - Scrolling the mouse wheel over a number box in Settings (JPEG quality, frame rate, longest recording) scrolls the page instead of changing the number
 - Long notes in Settings wrap onto more lines instead of being cut off
 

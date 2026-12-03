@@ -25,7 +25,7 @@ All shortcuts can be changed in **Settings**. The tray icon menu has every actio
 
 After a capture:
 
-- **Drag** the thumbnail into any app that accepts files (Explorer, chat apps, email)
+- **Drag** the thumbnail into any app that accepts files (Explorer, chat apps, email). Windows doesn't let normal apps drag into apps running as administrator, such as an administrator terminal; turn on **Settings → Run as administrator** for that, and Windows asks for permission each time Snapshot starts
 - **Click** it to open **Markup**: pen, arrow, rectangle, ellipse, text and blur
 - **Right-click** it to Copy, Save As, Show in Folder or move it to the Recycle Bin
 
@@ -107,5 +107,7 @@ Snapshot เป็นโปรแกรมจับภาพและบัน�
 ถ้า Windows ขึ้นหน้าต่าง **"Windows protected your PC"** ให้กด **More info → Run anyway** ข้อความนี้ขึ้นเพราะโปรแกรมยังไม่ได้เซ็นรับรองโค้ด (code signing) ถ้าต้องการตรวจว่าไฟล์เป็นของแท้ ให้เทียบค่า SHA256 กับที่แสดงในหน้า Release
 
 เปิด **Snapshot** จาก Start menu หรือคลิกไอคอนที่มุมขวาล่าง จะเจอหน้าต่างหลักที่มีปุ่มจับภาพทุกแบบ ภาพล่าสุด และการตั้งค่าทั้งหมด หน้าต่างจะเปลี่ยนเป็นโหมดสว่าง/มืดและใช้สีตามที่ตั้งไว้ใน Windows ถ้าปิดหน้าต่าง โปรแกรมยังทำงานอยู่และปุ่มลัดยังใช้ได้
+
+ถ้าต้องการลากภาพไปใส่แอปที่รันแบบผู้ดูแลระบบ (เช่น terminal แบบ Administrator) ให้เปิด **ตั้งค่า → เรียกใช้ในฐานะผู้ดูแลระบบ** แล้ว Windows จะขอสิทธิ์ทุกครั้งที่ Snapshot เปิด
 
 เปลี่ยนภาษาเป็นไทยได้ที่ **ตั้งค่า → ทั่วไป → ภาษา** โปรแกรมไม่เก็บและไม่ส่งข้อมูลใดๆ ออกไป ยกเว้นตอนที่กด "ตรวจหาเวอร์ชันใหม่" เอง ถ้าโปรแกรมมีปัญหา [แจ้งได้ที่นี่](https://github.com/thanaphatpanmas/snapshot/issues/new/choose) และถ้าโปรแกรมปิดตัวเอง ช่วยแนบไฟล์ `%APPDATA%\Snapshot\crash.log` มาด้วย

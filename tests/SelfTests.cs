@@ -48,6 +48,7 @@ static class SelfTests
         Run("Shutter sound", TestShutterSound);
         Run("OCR", TestOcr);
         Run("Update check", TestUpdateChecker);
+        Run("Elevation", TestElevation);
         Run("Recent captures", TestRecentCaptures);
         Run("Theme", TestTheme);
         Run("Rendered forms", TestRenderedForms);
@@ -109,6 +110,7 @@ static class SelfTests
             settings.RecordFramesPerSecond = 20;
             settings.RecordMaxSeconds = 90;
             settings.Theme = ThemeChoice.Dark;
+            settings.RunAsAdministrator = true;
             settings.SetHotkey(CaptureAction.Region, new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt, Keys.F9));
 
             SettingsStore.Save(settings, path);
@@ -119,6 +121,7 @@ static class SelfTests
             Check(!AppSettings.CreateDefault().ShowMagnifier && !AppSettings.CreateDefault().IncludeCursor, "magnifier and cursor are off by default");
             Check(loaded.Language == "th" && loaded.RecordFormat == RecordingFormat.Mp4 && loaded.RecordFramesPerSecond == 20 && loaded.RecordMaxSeconds == 90, "round-trips language and recording options");
             Check(AppSettings.CreateDefault().Theme == ThemeChoice.System && loaded.Theme == ThemeChoice.Dark, "the theme follows Windows by default and round-trips");
+            Check(!AppSettings.CreateDefault().RunAsAdministrator && loaded.RunAsAdministrator, "run as administrator is off by default and round-trips");
             Check(loaded.GetHotkey(CaptureAction.Region).Equals(new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt, Keys.F9)), "round-trips a custom hotkey");
 
             File.WriteAllLines(path, new[] { "JpegQuality=999", "DelaySeconds=abc", "Hotkey.Region=nonsense", "Language=fr", "garbage line", "Format=Gif", "RecordFramesPerSecond=0", "Theme=5" });
@@ -349,6 +352,23 @@ static class SelfTests
         }
     }
 
+    static void TestElevation()
+    {
+        Check(Elevation.ShouldRestartElevated(true, false, new[] { "--startup" }), "restarts elevated when the setting is on and the app isn't");
+        Check(!Elevation.ShouldRestartElevated(false, false, new string[0]) && !Elevation.ShouldRestartElevated(true, true, new string[0]), "stays put when the setting is off or already elevated");
+        Check(!Elevation.ShouldRestartElevated(true, false, new[] { "--RESTART" }), "a restarted copy never restarts again, so a prompt that can't elevate can't loop");
+        Check(Elevation.RestartArguments(new[] { "--startup", "--restart" }) == "--startup --restart" && Elevation.RestartArguments(new string[0]) == "--restart", "keeps --startup and adds --restart once");
+
+        string name = "Snapshot.Test." + Guid.NewGuid();
+        bool created;
+        using (var mutex = new System.Threading.Mutex(true, name, out created, Elevation.SharedMutexSecurity()))
+        {
+            var user = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            var rules = mutex.GetAccessControl().GetAccessRules(true, false, typeof(System.Security.Principal.SecurityIdentifier)).Cast<System.Security.AccessControl.MutexAccessRule>();
+            Check(created && rules.Any(rule => rule.IdentityReference.Equals(user) && rule.MutexRights == System.Security.AccessControl.MutexRights.FullControl), "the single-instance mutex grants the signed-in user, so a normal launch can reach an elevated copy");
+        }
+    }
+
     static void TestUpdateChecker()
     {
         Check(UpdateChecker.ParseTag("v1.2") == new Version(1, 2, 0) && UpdateChecker.ParseTag("1.2.3-beta") == new Version(1, 2, 3), "parses v-prefixed and pre-release tags");
@@ -538,6 +558,7 @@ static class SelfTests
         public void CaptureFromHome(CaptureAction action) { }
         public void ApplySettings(AppSettings changed) { }
         public void SetHotkeyEditing(bool isEditing) { }
+        public bool SetRunAsAdministrator(bool enabled) { return enabled; }
         public void CheckForUpdates() { }
         public void OpenSaveFolder() { }
     }
