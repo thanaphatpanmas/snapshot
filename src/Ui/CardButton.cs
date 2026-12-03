@@ -13,7 +13,7 @@ class CardButton : Control
     public CardButton()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
-        Cursor = Cursors.Hand;
+        Cursor = Theme.HandCursor;
         BackColor = Theme.Card;
         TabStop = true;
     }

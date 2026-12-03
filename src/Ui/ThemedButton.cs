@@ -29,7 +29,7 @@ class ThemedButton : Button
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         FlatStyle = FlatStyle.Flat;
         Font = Theme.Body;
-        Cursor = Cursors.Hand;
+        Cursor = Theme.HandCursor;
         Height = DisplayScale.Scale(32);
     }
 

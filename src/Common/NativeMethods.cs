@@ -103,6 +103,12 @@ static class NativeMethods
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr windowHandle, int attribute, ref int value, int size);
 
+    public const int IdcHand = 32649;
+
+    // A shared system cursor: it is never destroyed.
+    [DllImport("user32.dll")]
+    public static extern IntPtr LoadCursor(IntPtr instance, IntPtr cursorName);
+
     [DllImport("user32.dll")]
     public static extern IntPtr SendMessage(IntPtr windowHandle, int message, IntPtr wParam, IntPtr lParam);
 

@@ -20,7 +20,7 @@ class ThemedComboBox : ComboBox
         BackColor = Theme.Input;
         ForeColor = Theme.Text;
         ItemHeight = DisplayScale.Scale(26);
-        Cursor = Cursors.Hand;
+        Cursor = Theme.HandCursor;
     }
 
     protected override void OnHandleCreated(EventArgs e)

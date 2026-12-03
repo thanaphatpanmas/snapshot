@@ -17,7 +17,7 @@ class ToggleSwitch : CheckBox
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         AutoSize = false;
         Font = Theme.Body;
-        Cursor = Cursors.Hand;
+        Cursor = Theme.HandCursor;
         Size = GetPreferredSize(Size.Empty);
     }
 

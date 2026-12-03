@@ -38,7 +38,7 @@ class ThumbnailForm : NonActivatingPopupForm
 
         AllowTransparency = true; // layered from the start so it can be hidden mid-drag without recreating the window
         BackColor = Theme.Card;
-        Cursor = Cursors.Hand;
+        Cursor = Theme.HandCursor;
         ClientSize = new Size(thumbnail.Width + 2 * padding, thumbnail.Height + 2 * padding);
 
         dismissTimer.Tick += delegate { Close(); };

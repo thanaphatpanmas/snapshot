@@ -436,6 +436,9 @@ static class SelfTests
         Check(Theme.AccentFromPalette(null, false).ToArgb() != 0, "falls back to a default accent");
         string[] glyphs = typeof(Glyphs).GetFields(BindingFlags.Public | BindingFlags.Static).Where(field => field.IsLiteral).Select(field => (string)field.GetValue(null)).ToArray();
         Check(glyphs.All(glyph => glyph.Length == 1 && glyph[0] >= '\uE000' && glyph[0] <= '\uF8FF'), "every glyph is a single icon-font code point");
+        using (var button = new ThemedButton())
+            Check(Theme.HandCursor.Handle == NativeMethods.LoadCursor(IntPtr.Zero, (IntPtr)NativeMethods.IdcHand) && Theme.HandCursor.Handle != Cursors.Hand.Handle && button.Cursor == Theme.HandCursor,
+                "controls point with Windows' own hand, which follows the display scale, not WinForms' 32 px one");
     }
 
     static void TestRenderedForms()

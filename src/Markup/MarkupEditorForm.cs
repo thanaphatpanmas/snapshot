@@ -249,7 +249,7 @@ class MarkupEditorForm : ThemedForm
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             Size = new Size(DisplayScale.Scale(28), DisplayScale.Scale(32));
             Margin = new Padding(0);
-            Cursor = Cursors.Hand;
+            Cursor = Theme.HandCursor;
         }
 
         public Color Color { get; private set; }

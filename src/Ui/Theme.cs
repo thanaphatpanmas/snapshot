@@ -28,10 +28,22 @@ static class Theme
 
     static float fontFactor;
     static Font body, bodyStrong, caption, subtitle, title;
+    static Cursor handCursor;
 
     public static ThemeChoice Choice { get; set; }
     public static bool IsDark { get; private set; }
     public static Color Accent { get; private set; }
+
+    // Windows' own hand pointer, which follows the display scale and the pointer size the user chose. WinForms'
+    // Theme.HandCursor is a 32 px cursor of its own and looks smaller than the arrow on a scaled display.
+    public static Cursor HandCursor
+    {
+        get
+        {
+            if (handCursor == null) handCursor = new Cursor(NativeMethods.LoadCursor(IntPtr.Zero, (IntPtr)NativeMethods.IdcHand));
+            return handCursor;
+        }
+    }
 
     public static Color Background { get { return IsDark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243); } }
     public static Color Card { get { return IsDark ? Color.FromArgb(43, 43, 43) : Color.FromArgb(251, 251, 251); } }
