@@ -5,6 +5,43 @@ using System.Text;
 
 static class NativeMethods
 {
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ComboBoxInfo
+    {
+        public int Size;
+        public NativeRect Item;
+        public NativeRect Button;
+        public int ButtonState;
+        public IntPtr ComboHandle;
+        public IntPtr ItemHandle;
+        public IntPtr ListHandle;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern bool GetComboBoxInfo(IntPtr windowHandle, ref ComboBoxInfo info);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr windowHandle, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindowDC(IntPtr windowHandle);
+
+    [DllImport("user32.dll")]
+    public static extern int ReleaseDC(IntPtr windowHandle, IntPtr deviceContext);
+
+    [DllImport("user32.dll")]
+    public static extern int SetWindowRgn(IntPtr windowHandle, IntPtr region, bool redraw);
+
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight);
+
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateSolidBrush(int color);
+
+    [DllImport("gdi32.dll")]
+    public static extern bool FrameRgn(IntPtr deviceContext, IntPtr region, IntPtr brush, int width, int height);
+
     public const int CursorShowing = 0x1;
     public const int DrawIconNormal = 0x3;
     public const int DwmExtendedFrameBounds = 9;

@@ -76,11 +76,18 @@ class TrayDialog : ThemedForm
     Control CreateHeader()
     {
         int controlHeight = DisplayScale.Scale(ControlHeight);
-        var header = new Panel { Dock = DockStyle.Top, Height = controlHeight + DisplayScale.Scale(4) };
+        int gapBelow = DisplayScale.Scale(4);
+        var header = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = controlHeight + gapBelow,
+            Padding = new Padding(0, 0, 0, gapBelow)
+        };
         var closeButton = new ThemedButton
         {
             Glyph = Glyphs.Close,
             Look = ButtonLook.Subtle,
+            IsIconOnly = true,
             AccessibleName = Loc.T("tray.close"),
             Size = new Size(controlHeight, controlHeight),
             Dock = DockStyle.Right
