@@ -52,6 +52,7 @@ static class SelfTests
         Run("Recent captures", TestRecentCaptures);
         Run("Theme", TestTheme);
         Run("Tray left-click", TestTrayLeftClick);
+        Run("Menu scale", TestMenuScale);
         Run("Rendered forms", TestRenderedForms);
 
         Console.WriteLine();
@@ -78,6 +79,35 @@ static class SelfTests
         checkCount++;
         if (!condition) Failures.Add(description);
         Console.WriteLine("  {0} {1}", condition ? "ok  " : "FAIL", description);
+    }
+
+    // A tray menu lives as long as the app, so it is filled again when it opens at another display scale.
+    static void TestMenuScale()
+    {
+        float original = DisplayScale.Factor;
+        Action<ToolStripItemCollection> fill = items => ThemedMenu.AddItem(items, "Item", Glyphs.Settings, null);
+        try
+        {
+            using (ContextMenuStrip menu = ThemedMenu.Create())
+            {
+                DisplayScale.UseDpi(96);
+                ThemedMenu.FitToScale(menu, fill);
+                ToolStripItem first = menu.Items[0];
+                ThemedMenu.FitToScale(menu, fill);
+                Check(menu.Items.Count == 1 && menu.Items[0] == first, "a menu opened again at the same scale keeps its items");
+
+                DisplayScale.UseDpi(144);
+                ThemedMenu.FitToScale(menu, fill);
+                var item = (ToolStripMenuItem)menu.Items[0];
+                Check(menu.Items.Count == 1 && item != first && first.IsDisposed, "a menu opened at another scale is filled again, without the old items");
+                Check(item.Image.Width == 42 && item.Padding.Top == 9 && Math.Abs(menu.Font.Size - 21f) < 0.01f,
+                    "a menu opened at 150% has its icon slot, item padding and font at 150%");
+            }
+        }
+        finally
+        {
+            DisplayScale.UseDpi((uint)Math.Round(original * 96));
+        }
     }
 
     static void TestHotkeys()

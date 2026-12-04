@@ -148,29 +148,51 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     void RebuildMenu()
     {
         ContextMenuStrip captures = ThemedMenu.Create();
-        foreach (CaptureAction action in AppSettings.AllActions)
-            captures.Items.Add(CreateActionItem(action));
-        captures.Items.Add(new ToolStripSeparator());
-        captures.Items.Add(CreateTimerMenu());
-        ThemedMenu.AddItem(captures.Items, Loc.T("menu.openFolder"), Glyphs.Folder, delegate { OpenSaveFolder(); });
+        ThemedMenu.FitToScale(captures, FillCapturesMenu);
+        captures.Opening += delegate
+        {
+            FitTrayMenuToScale(captures, FillCapturesMenu);
+            UpdateRecordingState(controller.IsRecording); // a new Record item starts as Record
+        };
         ContextMenuStrip previousCaptures = capturesMenu;
         capturesMenu = captures;
         if (previousCaptures != null) previousCaptures.Dispose();
 
         ContextMenuStrip menu = ThemedMenu.Create();
-        ToolStripMenuItem openItem = ThemedMenu.AddItem(menu.Items, Loc.T("menu.open"), Glyphs.Camera, delegate { ShowHome(null); });
-        openItem.Font = Theme.BodyStrong;
-        menu.Items.Add(new ToolStripSeparator());
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.settings"), Glyphs.Settings, delegate { ShowHome(HomePage.Settings); });
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.checkUpdates"), Glyphs.Sync, delegate { CheckForUpdates(); });
-        menu.Items.Add(new ToolStripSeparator());
-        // Exiting disposes the menu, which must not happen inside the click on one of its own items.
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, delegate { SynchronizationContext.Current.Post(delegate { ExitThread(); }, null); });
+        ThemedMenu.FitToScale(menu, FillAppMenu);
+        menu.Opening += delegate { FitTrayMenuToScale(menu, FillAppMenu); };
 
         ContextMenuStrip previous = trayIcon.ContextMenuStrip;
         trayIcon.ContextMenuStrip = menu;
         if (previous != null) previous.Dispose();
         UpdateRecordingState(controller.IsRecording);
+    }
+
+    // With Home open everything keeps its scale, as for the tray window; otherwise the menu follows the tray's display.
+    void FitTrayMenuToScale(ContextMenuStrip menu, Action<ToolStripItemCollection> fill)
+    {
+        if (home == null) DisplayScale.UseDisplayAt(Cursor.Position);
+        ThemedMenu.FitToScale(menu, fill);
+    }
+
+    void FillCapturesMenu(ToolStripItemCollection items)
+    {
+        foreach (CaptureAction action in AppSettings.AllActions)
+            items.Add(CreateActionItem(action));
+        items.Add(new ToolStripSeparator());
+        items.Add(CreateTimerMenu());
+        ThemedMenu.AddItem(items, Loc.T("menu.openFolder"), Glyphs.Folder, delegate { OpenSaveFolder(); });
+    }
+
+    void FillAppMenu(ToolStripItemCollection items)
+    {
+        ThemedMenu.AddItem(items, Loc.T("menu.open"), Glyphs.Camera, delegate { ShowHome(null); }).Font = Theme.BodyStrong;
+        items.Add(new ToolStripSeparator());
+        ThemedMenu.AddItem(items, Loc.T("menu.settings"), Glyphs.Settings, delegate { ShowHome(HomePage.Settings); });
+        ThemedMenu.AddItem(items, Loc.T("menu.checkUpdates"), Glyphs.Sync, delegate { CheckForUpdates(); });
+        items.Add(new ToolStripSeparator());
+        // Exiting disposes the menu, which must not happen inside the click on one of its own items.
+        ThemedMenu.AddItem(items, Loc.T("menu.exit"), Glyphs.Close, delegate { SynchronizationContext.Current.Post(delegate { ExitThread(); }, null); });
     }
 
     void OnLeftClick()

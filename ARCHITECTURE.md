@@ -39,7 +39,7 @@ After a capture: the file is saved, optionally copied to the clipboard, a shutte
 | Right-click | WinForms opens the `NotifyIcon.ContextMenuStrip`: the app menu, **Open Snapshot** (BodyStrong) · separator · **Settings…** · **Check for Updates…** · separator · **Exit**. **Open Snapshot** calls `ShowHome(null)`, which opens or restores Home, keeping the current page if the window already exists. |
 | Escape or click outside a menu | Dismisses the menu. The window closes on Escape, its close button or a capture, and stays open for the timer and the save folder. |
 
-Closing Home leaves the tray app and its global shortcuts running. **Exit** shuts down the app; it is posted, like menu rebuilds requested from a menu click, so the current handler can finish before its menu is disposed. The window is closed when its display's scale, the theme or the language changes.
+Closing Home leaves the tray app and its global shortcuts running. **Exit** shuts down the app; it is posted, like menu rebuilds requested from a menu click, so the current handler can finish before its menu is disposed. The window is closed when its display's scale, the theme or the language changes. Both tray menus fill themselves again (`ThemedMenu.FitToScale`) when they open at another scale, the scale of the display with the pointer unless Home is open.
 
 After tray changes, check both a pinned icon and one in the hidden-icons flyout. With each left-click setting, left-click and check that a capture from the window or menu leaves it out of the picture, and that Escape, the close button (window) or an outside click (menu) dismiss it. Right-click for the app menu, and with Home closed and minimized, verify that **Open Snapshot** brings Home forward.
 

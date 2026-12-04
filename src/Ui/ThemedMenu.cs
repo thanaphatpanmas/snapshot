@@ -1,13 +1,29 @@
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
 // Context menus (tray, thumbnails, recent captures) in the Windows 11 style: rounded highlight, theme colours, optional icon glyphs.
 static class ThemedMenu
 {
+    static Bitmap blankIcon;
+
     // Menu items only reserve and paint an icon slot when they have an image, so each gets this blank one and the glyph is drawn over it.
     // It is wider than the glyph so the icon has room on both sides and the text doesn't crowd it.
-    static readonly Bitmap BlankIcon = new Bitmap(DisplayScale.Scale(28), DisplayScale.Scale(16));
-    static readonly int MenuPadding = DisplayScale.Scale(6);
+    static Bitmap BlankIcon
+    {
+        get
+        {
+            var size = new Size(DisplayScale.Scale(28), DisplayScale.Scale(16));
+            // Items built for a previous scale keep the old one, so it is left to the garbage collector.
+            if (blankIcon == null || blankIcon.Size != size) blankIcon = new Bitmap(size.Width, size.Height);
+            return blankIcon;
+        }
+    }
+
+    static int MenuPadding
+    {
+        get { return DisplayScale.Scale(6); }
+    }
 
     public static ContextMenuStrip Create()
     {
@@ -23,6 +39,23 @@ static class ThemedMenu
         };
         menu.HandleCreated += delegate { Theme.RoundCorners(menu.Handle); };
         return menu;
+    }
+
+    // Sizes are fixed when items are built, so a menu that lives as long as the app (a tray menu) is filled again when
+    // it opens at another display scale.
+    public static void FitToScale(ContextMenuStrip menu, Action<ToolStripItemCollection> fill)
+    {
+        if (menu.Tag is float && (float)menu.Tag == DisplayScale.Factor) return;
+        Refill(menu, fill);
+    }
+
+    public static void Refill(ContextMenuStrip menu, Action<ToolStripItemCollection> fill)
+    {
+        menu.Tag = DisplayScale.Factor;
+        menu.Font = Theme.Body;
+        menu.Padding = new Padding(MenuPadding);
+        while (menu.Items.Count > 0) menu.Items[0].Dispose(); // disposing an item also removes it
+        fill(menu.Items);
     }
 
     public static ToolStripMenuItem AddItem(ToolStripItemCollection items, string text, string glyph, System.EventHandler onClick)

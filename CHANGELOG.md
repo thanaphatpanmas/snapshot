@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [Unreleased]
+
+- The tray menus (right-click, and left-click with **Menu where you click**) follow the display's scale: after you change the scale in Windows they open at the new size, without restarting Snapshot
+
 ## [1.5.0] - 2026-12-04
 
 - **Left-click opens a window in the centre of the screen** with a row for every capture and its shortcut, the timer and the screenshots folder, and a close button at the top right. Choosing a capture closes it first. Settings → **When the icon is clicked** shows a menu where you click instead
