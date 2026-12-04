@@ -51,6 +51,7 @@ static class SelfTests
         Run("Elevation", TestElevation);
         Run("Recent captures", TestRecentCaptures);
         Run("Theme", TestTheme);
+        Run("Tray left-click", TestTrayLeftClick);
         Run("Rendered forms", TestRenderedForms);
 
         Console.WriteLine();
@@ -88,6 +89,11 @@ static class SelfTests
         Check(Hotkey.Parse("Ctrl+Alt+Shift+A").Equals(new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, Keys.A)), "round-trips three modifiers");
         foreach (string invalid in new[] { "4", "Ctrl+", "Foo+4", "Ctrl+Shift", "", "Ctrl+Shift+Nonsense" })
             Check(Hotkey.Parse(invalid) == null, "rejects \"" + invalid + "\"");
+    }
+
+    static void TestTrayLeftClick()
+    {
+        Check(TrayApplicationContext.ShowTrayMenu != null, "NotifyIcon has the handler that opens its menu on a left-click");
     }
 
     static void TestSettingsStore()

@@ -28,6 +28,9 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     bool hasExplainedTray;
     bool isUpdating;
 
+    // Left-click opens the same menu as right-click through NotifyIcon's own handler, so Windows still opens and closes it.
+    internal static readonly System.Reflection.MethodInfo ShowTrayMenu = typeof(NotifyIcon).GetMethod("ShowContextMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
     public TrayApplicationContext(bool showHome)
     {
         settings = SettingsStore.Load();
@@ -39,7 +42,7 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
 
         trayIcon.Icon = idleIcon;
         trayIcon.Text = TrayTitle;
-        trayIcon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowHome(null); };
+        trayIcon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowTrayMenu.Invoke(trayIcon, null); };
         RebuildMenu();
         trayIcon.Visible = true;
         RegisterHotkeys();

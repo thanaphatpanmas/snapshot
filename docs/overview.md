@@ -1,6 +1,6 @@
 # Overview
 
-> **Last updated:** 2026-12-03
+> **Last updated:** 2026-12-04
 
 สรุปสั้นๆ สำหรับคนอ่านว่า [AGENTS.md](../AGENTS.md) และ [ARCHITECTURE.md](../ARCHITECTURE.md) ของ Snapshot เขียนเรื่องอะไรไว้บ้าง
 
@@ -17,7 +17,7 @@
 ## [ARCHITECTURE.md](../ARCHITECTURE.md) — โครงสร้างของแอป
 
 - [Features](../ARCHITECTURE.md#features-and-defaults): ฟีเจอร์และค่าเริ่มต้น: hotkey จับภาพ, thumbnail, markup, อัดหน้าจอ, Recent และ Check for Updates แบบติดตั้งในแอป
-- [Notification area](../ARCHITECTURE.md#notification-area): คลิกซ้ายเปิดหน้าต่างหลัก คลิกขวาเปิดเมนูแบบ `ContextMenuStrip` ที่ Windows เปิดปิดให้เอง
+- [Notification area](../ARCHITECTURE.md#notification-area): คลิกซ้ายหรือขวาเปิดเมนูแบบ `ContextMenuStrip` ที่ Windows เปิดปิดให้เอง (คลิกซ้ายเรียกตัวเปิดเมนูของ `NotifyIcon` ผ่าน reflection) หน้าต่างหลักเปิดจาก **Open Snapshot** ในเมนู
 - [Data flow](../ARCHITECTURE.md#data-flow): ลำดับตั้งแต่กด hotkey จนได้ไฟล์และ thumbnail รวมถึงการอัดหน้าจอ
 - [Directory placement patterns](../ARCHITECTURE.md#directory-placement-patterns): ผังไฟล์ทั้งหมด ทิศทาง dependency และที่วางไฟล์ใหม่
 - [Runtime footprint](../ARCHITECTURE.md#runtime-footprint) และ [Uninstall](../ARCHITECTURE.md#uninstall): ไฟล์ registry และ mutex ที่แอปใช้ ติดตั้งที่ `C:\Program Files` เป็นค่าเริ่มต้น และสิ่งที่ถูกลบตอนถอนการติดตั้ง
