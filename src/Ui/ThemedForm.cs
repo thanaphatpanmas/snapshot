@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 
 // Base for every regular window: theme colours, Fluent title bar and sizes written in 96-DPI pixels via DisplayScale.
@@ -12,13 +13,26 @@ class ThemedForm : Form
     bool isMoving;
     bool dpiChangePending;
 
+    static Icon appIcon;
+
     // Raised once the window rests on a display whose scale differs from the one it was built for; the owner rebuilds it.
     public event Action ScaleChanged;
 
     protected ThemedForm()
     {
         AutoScaleMode = AutoScaleMode.None; // sizes are already scaled with DisplayScale
+        Icon = AppIcon;
         Theme.ApplyWindowChrome(this);
+    }
+
+    // The exe's own icon, for every window: without it Alt+Tab and the taskbar show the WinForms default.
+    public static Icon AppIcon
+    {
+        get
+        {
+            if (appIcon == null) appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            return appIcon;
+        }
     }
 
     public float LayoutFactor

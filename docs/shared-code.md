@@ -1,6 +1,6 @@
 # Shared code
 
-> **Last updated:** 2026-12-03
+> **Last updated:** 2026-12-04
 
 Display Control and Snapshot are built on the same base: the same compiler, window chrome, controls, display scaling, update flow and design rules. This document lists which files the two repositories share and how a change to one of them reaches the other. The file is itself shared and must be identical in both repositories.
 
@@ -21,7 +21,7 @@ A file in this list is byte-for-byte the same in both repositories. A change to 
 | `src/Tray/UpdateChecker.cs` | Reads the latest GitHub release |
 | `src/Tray/UpdateInstaller.cs` | Downloads the installer, checks SHA256SUMS and runs it in update mode |
 | `src/Ui/Theme.cs` | Light/dark and App theme, palette, type ramp, window chrome, rounded drawing |
-| `src/Ui/ThemedForm.cs` | Base window and the display-scale change event |
+| `src/Ui/ThemedForm.cs` | Base window, the exe's icon and the display-scale change event |
 | `src/Ui/ThemedButton.cs` | Standard, accent and subtle buttons |
 | `src/Ui/ThemedComboBox.cs` | Themed drop-down list |
 | `src/Ui/ThemedMenu.cs` | Themed context menu with icon glyphs |

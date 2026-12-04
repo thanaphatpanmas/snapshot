@@ -27,7 +27,6 @@ class HomeForm : ThemedForm
     {
         this.host = host;
         Text = AppInfo.Name;
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(DisplayScale.Scale(1000), DisplayScale.Scale(680));
         MinimumSize = new Size(DisplayScale.Scale(760), DisplayScale.Scale(520));

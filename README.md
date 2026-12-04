@@ -19,9 +19,9 @@ macOS-style screenshots and screen recording for Windows. Press a shortcut, get 
 | `Ctrl+Shift+6` | Copy text from the screen (OCR, on-device) |
 | `Ctrl+Shift+5` | Record the screen as GIF, or MP4 if [ffmpeg](https://ffmpeg.org/) is installed. Press again to stop |
 
-Open **Snapshot** from the Start menu (or click its tray icon and choose **Open Snapshot**) for the Home window: a button for every capture with its shortcut, your recent captures, and all settings. It follows your Windows light/dark mode and accent colour. Closing it keeps Snapshot running in the tray, and the shortcuts keep working.
+Open **Snapshot** from the Start menu (or right-click its tray icon and choose **Open Snapshot**) for the Home window: a button for every capture with its shortcut, your recent captures, and all settings. It follows your Windows light/dark mode and accent colour. Closing it keeps Snapshot running in the tray, and the shortcuts keep working.
 
-All shortcuts can be changed in **Settings**. The tray icon menu has every action too, plus a 3, 5 or 10 second timer.
+All shortcuts can be changed in **Settings**. Left-click the tray icon for a window in the centre of the screen with every capture and its shortcut, a 3, 5 or 10 second timer and the screenshots folder (or a menu where you click, under **Settings → When the icon is clicked**). Right-click it for Open Snapshot, Settings, Check for Updates and Exit.
 
 After a capture:
 
@@ -54,7 +54,7 @@ Get-FileHash .\Snapshot.exe -Algorithm SHA256
 
 ## Update
 
-Click **Check for Updates** in the tray menu or in **Settings → About**. If a new version is out, the installed app downloads it, checks its SHA-256, installs it and starts again. Your settings are kept. (The portable `Snapshot.exe` opens the download page instead.)
+Click **Check for Updates** in the tray icon's right-click menu or in **Settings → About**. If a new version is out, the installed app downloads it, checks its SHA-256, installs it and starts again. Your settings are kept. (The portable `Snapshot.exe` opens the download page instead.)
 
 ## Uninstall
 
@@ -106,7 +106,7 @@ Snapshot เป็นโปรแกรมจับภาพและบัน�
 
 ถ้า Windows ขึ้นหน้าต่าง **"Windows protected your PC"** ให้กด **More info → Run anyway** ข้อความนี้ขึ้นเพราะโปรแกรมยังไม่ได้เซ็นรับรองโค้ด (code signing) ถ้าต้องการตรวจว่าไฟล์เป็นของแท้ ให้เทียบค่า SHA256 กับที่แสดงในหน้า Release
 
-เปิด **Snapshot** จาก Start menu หรือคลิกไอคอนที่มุมขวาล่างแล้วเลือก **เปิด Snapshot** จะเจอหน้าต่างหลักที่มีปุ่มจับภาพทุกแบบ ภาพล่าสุด และการตั้งค่าทั้งหมด หน้าต่างจะเปลี่ยนเป็นโหมดสว่าง/มืดและใช้สีตามที่ตั้งไว้ใน Windows ถ้าปิดหน้าต่าง โปรแกรมยังทำงานอยู่และปุ่มลัดยังใช้ได้
+เปิด **Snapshot** จาก Start menu หรือคลิกขวาที่ไอคอนที่มุมขวาล่างแล้วเลือก **เปิด Snapshot** จะเจอหน้าต่างหลักที่มีปุ่มจับภาพทุกแบบ ภาพล่าสุด และการตั้งค่าทั้งหมด หน้าต่างจะเปลี่ยนเป็นโหมดสว่าง/มืดและใช้สีตามที่ตั้งไว้ใน Windows ถ้าปิดหน้าต่าง โปรแกรมยังทำงานอยู่และปุ่มลัดยังใช้ได้ คลิกซ้ายที่ไอคอนจะเปิดหน้าต่างกลางหน้าจอที่มีปุ่มจับภาพทุกแบบ ตั้งเวลา และโฟลเดอร์ภาพ (เปลี่ยนเป็นเมนูตรงจุดที่คลิกได้ในหน้าตั้งค่า)
 
 ถ้าต้องการลากภาพไปใส่แอปที่รันแบบผู้ดูแลระบบ (เช่น terminal แบบ Administrator) ให้เปิด **ตั้งค่า → เรียกใช้ในฐานะผู้ดูแลระบบ** แล้ว Windows จะขอสิทธิ์ทุกครั้งที่ Snapshot เปิด
 

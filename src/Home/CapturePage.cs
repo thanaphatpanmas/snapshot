@@ -1,46 +1,54 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
-// Home → Capture: one big tile per capture action with its shortcut, plus the timer and the save folder.
+// Home → Capture: one big tile per capture action with its shortcut, plus the timer and the save folder. The tray's
+// left-click window (TrayDialog) shows the same timer and folder cards.
 class CapturePage : StackPanel
 {
     static readonly int[] DelayChoices = { 0, 3, 5, 10 };
     const int TileMinimumWidth = 200;
     const int TileHeight = 132;
 
-    readonly IHomeHost host;
-
     public CapturePage(IHomeHost host)
     {
-        this.host = host;
         Padding = new Padding(DisplayScale.Scale(32), DisplayScale.Scale(24), DisplayScale.Scale(32), DisplayScale.Scale(32));
         MaxContentWidth = 900;
 
         Controls.Add(TextLabels.Title(Loc.T("home.capture")));
         Controls.Add(TextLabels.Note(Loc.T("home.captureHint")));
 
+        Controls.Add(CreateTiles(host, host.CaptureFromHome));
+        Controls.Add(TextLabels.Section(Loc.T("home.options")));
+        Controls.Add(CreateDelayCard(host));
+        Controls.Add(CreateFolderCard(host));
+    }
+
+    static TileGrid CreateTiles(IHomeHost host, Action<CaptureAction> capture)
+    {
         var tiles = new TileGrid(TileMinimumWidth, TileHeight) { Margin = new Padding(0, DisplayScale.Scale(8), 0, 0) };
         foreach (CaptureAction action in AppSettings.AllActions)
-            tiles.Controls.Add(CreateTile(action));
-        Controls.Add(tiles);
+            tiles.Controls.Add(CreateTile(host, action, capture));
+        return tiles;
+    }
 
-        Controls.Add(TextLabels.Section(Loc.T("home.options")));
-        Controls.Add(CreateDelayCard());
+    public static SettingCard CreateFolderCard(IHomeHost host)
+    {
         var folderButton = new ThemedButton { Text = Loc.T("home.openFolder"), Glyph = Glyphs.Folder };
         folderButton.Size = folderButton.GetPreferredSize(Size.Empty);
         folderButton.Click += delegate { host.OpenSaveFolder(); };
-        Controls.Add(new SettingCard(Glyphs.Folder, Loc.T("settings.saveFolder"), host.Settings.SaveFolder, folderButton) { IsDescriptionPath = true });
+        return new SettingCard(Glyphs.Folder, Loc.T("settings.saveFolder"), host.Settings.SaveFolder, folderButton) { IsDescriptionPath = true };
     }
 
-    CardButton CreateTile(CaptureAction action)
+    static CardButton CreateTile(IHomeHost host, CaptureAction action, Action<CaptureAction> capture)
     {
         bool isStop = action == CaptureAction.Record && host.IsRecording;
         string title = Loc.T(isStop ? "action.StopRecording" : "action." + action);
         Hotkey hotkey = host.Settings.GetHotkey(action);
         var tile = new CardButton { AccessibleName = title };
-        tile.Activated += delegate { host.CaptureFromHome(action); };
+        tile.Activated += delegate { capture(action); };
         tile.PaintContent += (graphics, bounds) =>
         {
             int padding = DisplayScale.Scale(16);
@@ -55,7 +63,7 @@ class CapturePage : StackPanel
         return tile;
     }
 
-    SettingCard CreateDelayCard()
+    public static SettingCard CreateDelayCard(IHomeHost host)
     {
         AppSettings settings = host.Settings;
         List<int> values = DelayChoices.Concat(new[] { settings.DelaySeconds }).Distinct().OrderBy(seconds => seconds).ToList();

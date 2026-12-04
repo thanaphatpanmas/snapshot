@@ -55,6 +55,7 @@ class RegionSelectorForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         Bounds = virtualScreen;
+        Icon = ThemedForm.AppIcon;
         TopMost = true;
         ShowInTaskbar = false;
         DoubleBuffered = true;

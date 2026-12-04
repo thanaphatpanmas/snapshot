@@ -48,6 +48,8 @@ class AppSettings
     public RecordingFormat RecordFormat { get; set; }
     public int RecordFramesPerSecond { get; set; }
     public int RecordMaxSeconds { get; set; }
+    // What a left click on the tray icon shows; a right click always shows the app menu.
+    public LeftClickAction LeftClick { get; set; }
 
     public static AppSettings CreateDefault()
     {
@@ -153,7 +155,8 @@ static class SettingsStore
             "RunAsAdministrator=" + settings.RunAsAdministrator,
             "RecordFormat=" + settings.RecordFormat,
             "RecordFramesPerSecond=" + settings.RecordFramesPerSecond,
-            "RecordMaxSeconds=" + settings.RecordMaxSeconds
+            "RecordMaxSeconds=" + settings.RecordMaxSeconds,
+            "LeftClick=" + settings.LeftClick
         };
         foreach (CaptureAction action in AppSettings.AllActions)
             lines.Add(HotkeyPrefix + action + "=" + settings.GetHotkey(action));
@@ -187,6 +190,7 @@ static class SettingsStore
             case "RecordFormat": settings.RecordFormat = ParseEnum(value, settings.RecordFormat); break;
             case "RecordFramesPerSecond": if (int.TryParse(value, out number)) settings.RecordFramesPerSecond = Clamp(number, 1, 30); break;
             case "RecordMaxSeconds": if (int.TryParse(value, out number)) settings.RecordMaxSeconds = Clamp(number, 1, 600); break;
+            case "LeftClick": LeftClickAction leftClick = ParseEnum(value, settings.LeftClick); if (Enum.IsDefined(typeof(LeftClickAction), leftClick)) settings.LeftClick = leftClick; break;
         }
     }
 

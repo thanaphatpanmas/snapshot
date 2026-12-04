@@ -33,6 +33,7 @@ static class Glyphs
     public const string Sync = "\uE895";
     public const string Timer = "\uE916";
     public const string Close = "\uE711";
+    public const string Mouse = "\uE962";
     public const string Stop = "\uE71A";
     public const string CheckMark = "\uE73E";
     public const string Globe = "\uE774";

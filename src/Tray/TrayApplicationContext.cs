@@ -23,12 +23,15 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     readonly CaptureController controller;
     AppSettings settings;
     ToolStripMenuItem recordItem;
+    ContextMenuStrip capturesMenu; // for a left click with "Menu where you click"
+    TrayDialog trayDialog; // for a left click with "Window in the centre of the screen"
     HomeForm home;
     bool isEditingHotkeys;
     bool hasExplainedTray;
     bool isUpdating;
 
-    // Left-click opens the same menu as right-click through NotifyIcon's own handler, so Windows still opens and closes it.
+    // NotifyIcon opens its menu only on a right click; this is the method it uses, so a left click goes the same way
+    // (foreground handling, dismiss on an outside click) with the captures menu swapped in for the call.
     internal static readonly System.Reflection.MethodInfo ShowTrayMenu = typeof(NotifyIcon).GetMethod("ShowContextMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
     public TrayApplicationContext(bool showHome)
@@ -42,7 +45,7 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
 
         trayIcon.Icon = idleIcon;
         trayIcon.Text = TrayTitle;
-        trayIcon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowTrayMenu.Invoke(trayIcon, null); };
+        trayIcon.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) OnLeftClick(); };
         RebuildMenu();
         trayIcon.Visible = true;
         RegisterHotkeys();
@@ -57,7 +60,10 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
     protected override void ExitThreadCore()
     {
         if (home != null) home.Dispose();
+        if (trayDialog != null) trayDialog.Dispose();
         trayIcon.Visible = false;
+        trayIcon.ContextMenuStrip.Dispose();
+        capturesMenu.Dispose();
         trayIcon.Dispose();
         hotkeys.Dispose();
         controller.Shutdown();
@@ -137,26 +143,76 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
         trayIcon.ShowBalloonTip(NotificationMilliseconds, title, message, ToolTipIcon.Info);
     }
 
+    // Left click: the captures, the timer and the save folder. Right click: the app menu (Open, Settings, Check for
+    // Updates, Exit).
     void RebuildMenu()
     {
+        ContextMenuStrip captures = ThemedMenu.Create();
+        foreach (CaptureAction action in AppSettings.AllActions)
+            captures.Items.Add(CreateActionItem(action));
+        captures.Items.Add(new ToolStripSeparator());
+        captures.Items.Add(CreateTimerMenu());
+        ThemedMenu.AddItem(captures.Items, Loc.T("menu.openFolder"), Glyphs.Folder, delegate { OpenSaveFolder(); });
+        ContextMenuStrip previousCaptures = capturesMenu;
+        capturesMenu = captures;
+        if (previousCaptures != null) previousCaptures.Dispose();
+
         ContextMenuStrip menu = ThemedMenu.Create();
         ToolStripMenuItem openItem = ThemedMenu.AddItem(menu.Items, Loc.T("menu.open"), Glyphs.Camera, delegate { ShowHome(null); });
         openItem.Font = Theme.BodyStrong;
         menu.Items.Add(new ToolStripSeparator());
-        foreach (CaptureAction action in AppSettings.AllActions)
-            menu.Items.Add(CreateActionItem(action));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(CreateTimerMenu());
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.openFolder"), Glyphs.Folder, delegate { OpenSaveFolder(); });
         ThemedMenu.AddItem(menu.Items, Loc.T("menu.settings"), Glyphs.Settings, delegate { ShowHome(HomePage.Settings); });
         ThemedMenu.AddItem(menu.Items, Loc.T("menu.checkUpdates"), Glyphs.Sync, delegate { CheckForUpdates(); });
         menu.Items.Add(new ToolStripSeparator());
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, delegate { ExitThread(); });
+        // Exiting disposes the menu, which must not happen inside the click on one of its own items.
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, delegate { SynchronizationContext.Current.Post(delegate { ExitThread(); }, null); });
 
         ContextMenuStrip previous = trayIcon.ContextMenuStrip;
         trayIcon.ContextMenuStrip = menu;
         if (previous != null) previous.Dispose();
         UpdateRecordingState(controller.IsRecording);
+    }
+
+    void OnLeftClick()
+    {
+        if (settings.LeftClick == LeftClickAction.Menu) ShowCapturesMenu();
+        else ShowTrayDialog();
+    }
+
+    // ShowContextMenu shows whatever ContextMenuStrip is set and returns once it is open, so the app menu goes back at once.
+    void ShowCapturesMenu()
+    {
+        ContextMenuStrip appMenu = trayIcon.ContextMenuStrip;
+        trayIcon.ContextMenuStrip = capturesMenu;
+        try
+        {
+            ShowTrayMenu.Invoke(trayIcon, null);
+        }
+        finally
+        {
+            trayIcon.ContextMenuStrip = appMenu;
+        }
+    }
+
+    // One window at a time: a second click brings it forward.
+    void ShowTrayDialog()
+    {
+        if (trayDialog == null)
+        {
+            // With Home open everything keeps its scale, as its pages are rebuilt with it; otherwise the window follows the pointer.
+            if (home == null) DisplayScale.UseDisplayAt(Cursor.Position);
+            var dialog = new TrayDialog(this, CaptureAfterMenuCloses);
+            trayDialog = dialog;
+            dialog.FormClosed += delegate { if (trayDialog == dialog) trayDialog = null; };
+            dialog.ScaleChanged += delegate { dialog.Close(); };
+            dialog.Show();
+        }
+        trayDialog.Activate();
+    }
+
+    void CloseTrayDialog()
+    {
+        if (trayDialog != null) trayDialog.Close();
     }
 
     // A menu must not be disposed from inside its own click handler, so rebuilds triggered by a click wait a moment.
@@ -186,7 +242,7 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
         return timerMenu;
     }
 
-    // Waits so the closing menu is gone before the screen is frozen.
+    // Waits so the closing menu or tray window is gone before the screen is frozen.
     void CaptureAfterMenuCloses(CaptureAction action)
     {
         RunAfter(MenuClosingDelayMilliseconds, delegate { controller.Capture(action); });
@@ -250,12 +306,12 @@ class TrayApplicationContext : ApplicationContext, IHomeHost
         {
             Theme.Choice = changed.Theme;
             Theme.Refresh();
-            if (home != null) SynchronizationContext.Current.Post(delegate { ReplaceHome(); }, null);
+            SynchronizationContext.Current.Post(delegate { CloseTrayDialog(); if (home != null) ReplaceHome(); }, null);
         }
         if (previous.Language != changed.Language)
         {
             Loc.Language = changed.Language;
-            if (home != null) SynchronizationContext.Current.Post(delegate { if (home != null) home.RebuildForLanguage(); }, null);
+            SynchronizationContext.Current.Post(delegate { CloseTrayDialog(); if (home != null) home.RebuildForLanguage(); }, null);
         }
     }
 

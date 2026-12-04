@@ -24,6 +24,7 @@ class SettingsPage : StackPanel
     readonly NumberBox jpegQualityBox = new NumberBox { Minimum = 1, Maximum = 100 };
     readonly ThemedComboBox languageBox = new ThemedComboBox();
     readonly ThemedComboBox themeBox = new ThemedComboBox();
+    readonly ThemedComboBox leftClickBox = new ThemedComboBox();
     readonly ToggleSwitch startupSwitch = new ToggleSwitch();
     readonly ToggleSwitch adminSwitch = new ToggleSwitch();
     readonly ToggleSwitch cursorSwitch = new ToggleSwitch();
@@ -95,6 +96,11 @@ class SettingsPage : StackPanel
         themeBox.Items.AddRange(new object[] { Loc.T("settings.themeSystem"), Loc.T("settings.themeLight"), Loc.T("settings.themeDark") });
         AddCard(Glyphs.Palette, "settings.theme", Loc.T("settings.themeHint"), Sized(themeBox, NarrowEditor));
         themeBox.SelectedIndexChanged += delegate { Apply(); };
+
+        // Same order as LeftClickAction.
+        leftClickBox.Items.AddRange(new object[] { Loc.T("settings.leftClickDialog"), Loc.T("settings.leftClickMenu") });
+        AddCard(Glyphs.Mouse, "settings.leftClick", Loc.T("settings.leftClickHint"), Sized(leftClickBox, WideEditor));
+        leftClickBox.SelectedIndexChanged += delegate { Apply(); };
 
         AddCard(Glyphs.Power, "settings.startup", null, startupSwitch);
         startupSwitch.CheckedChanged += delegate { if (!isLoading) StartupRegistration.SetEnabled(startupSwitch.Checked); };
@@ -199,6 +205,7 @@ class SettingsPage : StackPanel
         jpegQualityBox.Enabled = working.Format == ImageFileFormat.Jpg;
         languageBox.SelectedIndex = working.Language == "th" ? 1 : 0;
         themeBox.SelectedIndex = (int)working.Theme;
+        leftClickBox.SelectedIndex = (int)working.LeftClick;
         startupSwitch.Checked = StartupRegistration.IsEnabled;
         adminSwitch.Checked = working.RunAsAdministrator;
 
@@ -276,6 +283,7 @@ class SettingsPage : StackPanel
         working.JpegQuality = jpegQualityBox.Value;
         working.Language = languageBox.SelectedIndex == 1 ? "th" : "en";
         working.Theme = (ThemeChoice)themeBox.SelectedIndex;
+        working.LeftClick = (LeftClickAction)leftClickBox.SelectedIndex;
         working.IncludeCursor = cursorSwitch.Checked;
         working.ShowMagnifier = magnifierSwitch.Checked;
         working.PlayShutterSound = shutterSwitch.Checked;

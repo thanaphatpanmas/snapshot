@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.5.0] - 2026-12-04
+
+- **Left-click opens a window in the centre of the screen** with a row for every capture and its shortcut, the timer and the screenshots folder, and a close button at the top right. Choosing a capture closes it first. Settings → **When the icon is clicked** shows a menu where you click instead
+- Right-clicking the tray icon shows only **Open Snapshot**, **Settings…**, **Check for Updates…** and **Exit**
+- Every window shows the Snapshot icon, in Alt+Tab too
+
 ## [1.4.2] - 2026-12-04
 
 - Left-clicking the tray icon now opens the tray menu, the same as right-clicking. Open the Home window with **Open Snapshot** in the menu

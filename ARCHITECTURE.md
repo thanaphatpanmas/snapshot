@@ -2,7 +2,7 @@
 
 > **Last updated:** 2026-12-04
 
-A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or **Open Snapshot** in the tray menu opens Home (Capture · Recent · Settings). A left- or right-click on the tray icon opens the tray menu.
+A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or **Open Snapshot** in the tray icon's right-click menu opens Home (Capture · Recent · Settings). A left-click on the tray icon shows the captures, in a window in the centre of the screen or a menu where you click (a setting).
 
 - Language/runtime: C# 5 on .NET Framework 4.x (WinForms), compiled with the `csc.exe` that ships with Windows — nothing to install. C# 6+ syntax (`?.`, `$""`, `=>` members) is unavailable with this compiler.
 - UI: Windows 11 (Fluent) look drawn by the app's own controls in `Ui/`, following the Windows light/dark setting and accent colour. The visual rules shared with the author's other apps are in [DESIGN.md](DESIGN.md).
@@ -18,7 +18,7 @@ A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, 
 | Repeat the last selection | `Ctrl+Shift+1` | `CaptureController.RepeatLastRegion` |
 | Copy text from the screen (OCR) | `Ctrl+Shift+6` | `Capture/OcrService` (Windows OCR) |
 | Record the screen as GIF (or MP4 with ffmpeg) | `Ctrl+Shift+5` | `Recording/*` |
-| Timer delay (3 / 5 / 10 s) | tray menu → Timer | `Capture/CountdownForm` |
+| Timer delay (3 / 5 / 10 s) | tray window or left-click menu → Timer, Home → Capture | `Capture/CountdownForm` |
 
 All hotkeys are changeable in Home → Settings. While selecting an area: `Space` toggles window mode and `Esc` cancels. The magnifier that follows the pointer and shows its pixel colour (`C` copies the colour) is **off by default**; enable it in Home → Settings → Capture.
 
@@ -35,19 +35,19 @@ After a capture: the file is saved, optionally copied to the clipboard, a shutte
 
 | Gesture | Result |
 | --- | --- |
-| Left-click or right-click | WinForms opens the `NotifyIcon.ContextMenuStrip` built by `RebuildMenu`. It contains capture actions, the timer and app commands. On a left-click `TrayApplicationContext` handles `NotifyIcon.MouseClick` and calls the `NotifyIcon`'s private `ShowContextMenu` (the right-click handler) through reflection, so Windows opens and closes the menu the same way. |
-| **Open Snapshot** in the tray menu | `ShowHome(null)` opens or restores Home, keeping the current page if the window already exists. |
-| Escape or click outside the menu | Dismisses the menu. |
+| Single left-click | The captures, the timer and the save folder, without app commands. With **When the icon is clicked → Window in the centre of the screen** (default): `Home/TrayDialog`, centred on the display with the pointer: a row per capture with its shortcut, then the timer and save folder cards of Home → Capture, with the app name and a close button at the top. It is 440 × 520 (96-DPI pixels, scaled with the display like every size), the same as Display Control's and Script Tray's, so Capture's large tiles are rows here; a second click brings it forward, and choosing a capture closes it before the capture starts. With **Menu where you click**: the captures menu built by `RebuildMenu` (the actions, Timer, Open Screenshots Folder), opened through `NotifyIcon`'s own `ShowContextMenu` (called by reflection, with the captures menu set as `ContextMenuStrip` only for the call), the same path as a right-click. Like Script Tray, at the author's request. |
+| Right-click | WinForms opens the `NotifyIcon.ContextMenuStrip`: the app menu, **Open Snapshot** (BodyStrong) · separator · **Settings…** · **Check for Updates…** · separator · **Exit**. **Open Snapshot** calls `ShowHome(null)`, which opens or restores Home, keeping the current page if the window already exists. |
+| Escape or click outside a menu | Dismisses the menu. The window closes on Escape, its close button or a capture, and stays open for the timer and the save folder. |
 
-Closing Home leaves the tray app and its global shortcuts running. **Exit** shuts down the app. Menu rebuilds requested from a menu click are posted to the UI thread so the current handler can finish before its menu is disposed.
+Closing Home leaves the tray app and its global shortcuts running. **Exit** shuts down the app; it is posted, like menu rebuilds requested from a menu click, so the current handler can finish before its menu is disposed. The window is closed when its display's scale, the theme or the language changes.
 
-After tray changes, check both a pinned icon and one in the hidden-icons flyout. Left-click and right-click to open the menu, and check that Escape and an outside click each dismiss it. With Home closed and minimized, verify that **Open Snapshot** brings Home forward.
+After tray changes, check both a pinned icon and one in the hidden-icons flyout. With each left-click setting, left-click and check that a capture from the window or menu leaves it out of the picture, and that Escape, the close button (window) or an outside click (menu) dismiss it. Right-click for the app menu, and with Home closed and minimized, verify that **Open Snapshot** brings Home forward.
 
 ## Data flow
 
 ```mermaid
 flowchart TD
-    Main["Program.Main<br/>single instance, show-Home signal, crash reporting"] --> Tray["TrayApplicationContext<br/>tray icon, menu, hotkeys, settings owner"]
+    Main["Program.Main<br/>single instance, show-Home signal, crash reporting"] --> Tray["TrayApplicationContext<br/>tray icon, menus, tray window, hotkeys, settings owner"]
     Tray --> Hotkeys["HotkeyWindow<br/>RegisterHotKey → WM_HOTKEY"]
     Tray --> Home["HomeForm<br/>Capture · Recent · Settings pages"]
     Home -- "IHomeHost" --> Tray
@@ -106,7 +106,7 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   ├── Ui/                             # Fluent-style building blocks shared by every window; no feature logic
 │   │   ├── Theme.cs                    # Light/dark (App theme setting or Windows) + accent, palette, Windows 11 type ramp, DWM title bar/corners, rounded drawing
 │   │   ├── Glyphs.cs                   # Segoe Fluent Icons / MDL2 code points by name (+ one per CaptureAction)
-│   │   ├── ThemedForm.cs               # Base window: theme colours, Fluent title bar, reports a move to a display with another scale
+│   │   ├── ThemedForm.cs               # Base window: theme colours, Fluent title bar, the exe's icon, reports a move to a display with another scale
 │   │   ├── ThemedButton.cs             # Standard / accent / subtle button with optional icon and selected state (also nav items)
 │   │   ├── CardButton.cs               # Clickable card for tiles (Capture actions, Recent captures)
 │   │   ├── ToggleSwitch.cs             # On/off switch (a CheckBox underneath)
@@ -124,7 +124,8 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   ├── Home/                           # The main window
 │   │   ├── HomeForm.cs                 # Navigation pane + one page at a time; rebuilds on language change; closing leaves the app in the tray
 │   │   ├── IHomeHost.cs                # What Home needs from the running app (implemented by TrayApplicationContext)
-│   │   ├── CapturePage.cs              # One tile per capture action with its shortcut; timer and save folder
+│   │   ├── CapturePage.cs              # One tile per capture action with its shortcut; timer and save folder (those two cards also built for TrayDialog)
+│   │   ├── TrayDialog.cs               # The tray icon's left-click window (440 × 520, centred): a row per capture, the timer and save folder, a close button
 │   │   └── RecentPage.cs               # Grid of RecentCaptures with previews decoded one at a time in the background
 │   │
 │   ├── Settings/                       # Everything the user can configure
@@ -132,10 +133,11 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   │   ├── Hotkey.cs                   # Modifiers + key, parse/format ("Ctrl+Shift+4")
 │   │   ├── HotkeyBox.cs                # Text box that records the shortcut pressed in it
 │   │   ├── SettingsPage.cs             # Home → Settings: cards per setting, applied as soon as valid (no OK button); errors shown on the card
+│   │   ├── LeftClickAction.cs          # What a left click on the tray icon shows: the centred window or the menu
 │   │   └── StartupRegistration.cs      # "Start with Windows" via the HKCU Run key with --startup (registry is the single source of truth)
 │   │
 │   ├── Tray/                           # The always-running shell of the app
-│   │   ├── TrayApplicationContext.cs   # Tray icon + menu, hotkey (re)registration, owns settings and the Home window, applies and saves changes
+│   │   ├── TrayApplicationContext.cs   # Tray icon, its left-click window or menu and right-click app menu, hotkey (re)registration, owns settings and the Home window, applies and saves changes
 │   │   ├── TrayIcons.cs                # Idle and recording tray icons drawn at runtime at the exact tray size
 │   │   ├── HotkeyWindow.cs             # Hidden window that receives WM_HOTKEY
 │   │   ├── UpdateChecker.cs            # "Check for Updates": asks the GitHub releases API on click only, compares with AppInfo.Version, finds the installer + SHA256SUMS
@@ -220,7 +222,8 @@ Where the tool reads, writes or registers anything once it is running. This is t
 %APPDATA%\
 └── Snapshot\
     ├── settings.ini                    # Key=Value lines: save folder, file name template, format, JPEG quality, clipboard/sound/cursor/magnifier flags,
-                                        # timer delay, language, run as administrator, recording options, one Hotkey.<Action> line per action.
+                                        # timer delay, language, theme, run as administrator, recording options, left click (LeftClick=Dialog|Menu),
+                                        # one Hotkey.<Action> line per action.
                                         # Created the first time a setting changes; unreadable lines fall back to defaults
     ├── recent.txt                      # Paths of the last 30 captures, newest first (Home → Recent); rewritten on each capture or delete;
     │                                   # losing it only empties the Recent page
@@ -296,9 +299,9 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 .\build.ps1 -Test
 ```
 
-Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, when to restart as administrator and the rights on the single-instance mutex, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), Markup, the text prompt, menus, thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
+Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, when to restart as administrator and the rights on the single-instance mutex, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), the tray window (layout, close button, the app's icon, a capture closing it), Markup, the text prompt, menus (the tray's two), thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
 
-Not covered automatically: hotkey presses, the administrator prompt and the restart into an elevated copy (and dragging from it into an administrator terminal), clicking through the Home window, the live drag-and-drop with the ghost image, the tray menu, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
+Not covered automatically: hotkey presses, the administrator prompt and the restart into an elevated copy (and dragging from it into an administrator terminal), clicking through the Home window, the live drag-and-drop with the ghost image, the tray clicks and menus, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
 
 ## Build
 

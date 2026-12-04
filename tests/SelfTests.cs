@@ -117,6 +117,7 @@ static class SelfTests
             settings.RecordMaxSeconds = 90;
             settings.Theme = ThemeChoice.Dark;
             settings.RunAsAdministrator = true;
+            settings.LeftClick = LeftClickAction.Menu;
             settings.SetHotkey(CaptureAction.Region, new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt, Keys.F9));
 
             SettingsStore.Save(settings, path);
@@ -129,15 +130,16 @@ static class SelfTests
             Check(AppSettings.CreateDefault().Theme == ThemeChoice.System && loaded.Theme == ThemeChoice.Dark, "the theme follows Windows by default and round-trips");
             Check(!AppSettings.CreateDefault().RunAsAdministrator && loaded.RunAsAdministrator, "run as administrator is off by default and round-trips");
             Check(loaded.GetHotkey(CaptureAction.Region).Equals(new Hotkey(HotkeyModifiers.Control | HotkeyModifiers.Alt, Keys.F9)), "round-trips a custom hotkey");
+            Check(AppSettings.CreateDefault().LeftClick == LeftClickAction.Dialog && loaded.LeftClick == LeftClickAction.Menu, "a left click opens the centred window by default; the choice round-trips");
 
-            File.WriteAllLines(path, new[] { "JpegQuality=999", "DelaySeconds=abc", "Hotkey.Region=nonsense", "Language=fr", "garbage line", "Format=Gif", "RecordFramesPerSecond=0", "Theme=5" });
+            File.WriteAllLines(path, new[] { "JpegQuality=999", "DelaySeconds=abc", "Hotkey.Region=nonsense", "Language=fr", "garbage line", "Format=Gif", "RecordFramesPerSecond=0", "Theme=5", "LeftClick=Banana" });
             AppSettings defaults = AppSettings.CreateDefault();
             AppSettings repaired = SettingsStore.Load(path);
             Check(repaired.JpegQuality == 100, "clamps an out-of-range number");
             Check(repaired.DelaySeconds == defaults.DelaySeconds && repaired.Language == defaults.Language && repaired.Format == defaults.Format, "ignores unparsable values");
             Check(repaired.GetHotkey(CaptureAction.Region).Equals(defaults.GetHotkey(CaptureAction.Region)), "ignores an invalid hotkey");
             Check(repaired.RecordFramesPerSecond == 1, "clamps frames per second to at least 1");
-            Check(repaired.Theme == defaults.Theme, "ignores a theme that isn't one of the choices");
+            Check(repaired.Theme == defaults.Theme && repaired.LeftClick == defaults.LeftClick, "ignores a theme or left-click choice that isn't one of the choices");
             Check(SettingsStore.Load(path + ".missing").SaveFolder == defaults.SaveFolder, "a missing file yields defaults");
 
             AppSettings copy = settings.Clone();
@@ -458,8 +460,25 @@ static class SelfTests
             foreach (string language in new[] { "en", "th" })
             {
                 Loc.Language = language;
+                using (var dialog = new TrayDialog(new FakeHomeHost(settings), delegate { }))
+                {
+                    RenderDrawn(dialog, "tray-dialog-" + language + "-" + theme);
+                    List<CardButton> rows = FindAll<CardButton>(dialog);
+                    Check(rows.Count == AppSettings.AllActions.Length && FindAll<ThemedComboBox>(dialog).Count == 1 && FindAll<SettingCard>(dialog).Count == 2,
+                        "the tray window has a row per capture, the timer and the save folder");
+                    Check(dialog.ClientSize == new Size(DisplayScale.Scale(440), DisplayScale.Scale(520)), "the tray window is 440 × 520 at 100%, like Display Control's and Script Tray's");
+                    Control body = rows[0].Parent;
+                    Check(body.Controls.Cast<Control>().All(c => c.Bottom <= body.ClientSize.Height) && rows.All(r => r.Width == body.ClientSize.Width),
+                        "everything fits in the tray window without scrolling, at its full width");
+                    ThemedButton close = FindAll<ThemedButton>(dialog).Single(b => b.AccessibleName == Loc.T("tray.close"));
+                    Point closeCorner = dialog.PointToClient(close.PointToScreen(new Point(close.Width, 0)));
+                    Check(closeCorner.X == dialog.ClientSize.Width - DisplayScale.Scale(16) && closeCorner.Y == DisplayScale.Scale(16) && close.Parent.Bottom <= body.Top,
+                        "the tray window's close button sits at the top right, 16 px in, above the rows");
+                    Check(dialog.Icon == ThemedForm.AppIcon, "the tray window shows the app's icon");
+                }
                 using (var home = new HomeForm(new FakeHomeHost(settings)))
                 {
+                    Check(home.Icon == ThemedForm.AppIcon, "Home shows the app's icon");
                     foreach (HomePage page in Enum.GetValues(typeof(HomePage)))
                     {
                         home.ShowPage(page);
@@ -471,6 +490,17 @@ static class SelfTests
         }
         Theme.Override(false);
         Loc.Language = "en";
+        CaptureAction captured = CaptureAction.Record;
+        bool wasCaptured = false;
+        using (var dialog = new TrayDialog(new FakeHomeHost(settings), action => { captured = action; wasCaptured = true; }) { Location = new Point(OffScreenCoordinate, OffScreenCoordinate) })
+        {
+            dialog.Show();
+            Application.DoEvents();
+            CardButton first = FindAll<CardButton>(dialog).First();
+            typeof(CardButton).GetMethod("RaiseActivated", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(first, null);
+            Application.DoEvents();
+            Check(wasCaptured && captured == AppSettings.AllActions[0] && dialog.IsDisposed, "a tile in the tray window closes it and starts that capture");
+        }
 
         string imagePath = Path.Combine(OutputFolder, "sample.png");
         using (Bitmap sample = BuildSampleScreenshot(900, 540))
@@ -487,6 +517,8 @@ static class SelfTests
                     RenderMenu(menu, "menu-" + (isDark ? "dark" : "light"));
                 using (ContextMenuStrip trayMenu = BuildTrayLikeMenu(settings))
                     RenderMenu(trayMenu, "menu-tray-" + (isDark ? "dark" : "light"));
+                using (ContextMenuStrip capturesMenu = BuildCapturesLikeMenu(settings))
+                    RenderMenu(capturesMenu, "menu-tray-captures-" + (isDark ? "dark" : "light"));
             }
             Theme.Override(false);
 
@@ -543,19 +575,41 @@ static class SelfTests
         menu.Close();
     }
 
-    // Same items and styling as the tray menu, without starting the tray context.
+    // Same items and styling as the tray's right-click menu, without starting the tray context.
     static ContextMenuStrip BuildTrayLikeMenu(AppSettings settings)
     {
         ContextMenuStrip menu = ThemedMenu.Create();
         ThemedMenu.AddItem(menu.Items, Loc.T("menu.open"), Glyphs.Camera, null).Font = Theme.BodyStrong;
         menu.Items.Add(new ToolStripSeparator());
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.settings"), Glyphs.Settings, null);
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.checkUpdates"), Glyphs.Sync, null);
+        menu.Items.Add(new ToolStripSeparator());
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, null);
+        return menu;
+    }
+
+    // Same items and styling as the tray's left-click menu ("Menu where you click").
+    static ContextMenuStrip BuildCapturesLikeMenu(AppSettings settings)
+    {
+        ContextMenuStrip menu = ThemedMenu.Create();
         foreach (CaptureAction action in AppSettings.AllActions)
             ThemedMenu.AddItem(menu.Items, Loc.T("action." + action), Glyphs.For(action), null).ShortcutKeyDisplayString = settings.GetHotkey(action).ToString();
         menu.Items.Add(new ToolStripSeparator());
         ThemedMenu.AddItem(menu.Items, Loc.T("menu.timer"), Glyphs.Timer, null).DropDownItems.Add("-");
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.settings"), Glyphs.Settings, null);
-        ThemedMenu.AddItem(menu.Items, Loc.T("menu.exit"), Glyphs.Close, null);
+        ThemedMenu.AddItem(menu.Items, Loc.T("menu.openFolder"), Glyphs.Folder, null);
         return menu;
+    }
+
+    static List<T> FindAll<T>(Control root) where T : Control
+    {
+        var found = new List<T>();
+        foreach (Control child in root.Controls)
+        {
+            var match = child as T;
+            if (match != null) found.Add(match);
+            found.AddRange(FindAll<T>(child));
+        }
+        return found;
     }
 
     class FakeHomeHost : IHomeHost
@@ -600,6 +654,26 @@ static class SelfTests
         target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
     }
 
+    // For a frameless window far off-screen in the dark theme, PrintWindow leaves some child windows pure black, while
+    // DrawToBitmap misses native drop-downs; pure black is in neither theme's palette, so its holes are filled from the drawing.
+    static void RenderDrawn(Form form, string name)
+    {
+        RenderForm(form, name);
+        string path = Path.Combine(OutputFolder, name + ".png");
+        Bitmap printed;
+        using (var saved = new Bitmap(path)) printed = new Bitmap(saved);
+        using (printed)
+        using (var drawn = new Bitmap(form.Width, form.Height))
+        {
+            form.DrawToBitmap(drawn, new Rectangle(0, 0, form.Width, form.Height));
+            int black = Color.Black.ToArgb();
+            for (int y = 0; y < printed.Height; y++)
+                for (int x = 0; x < printed.Width; x++)
+                    if (printed.GetPixel(x, y).ToArgb() == black) printed.SetPixel(x, y, drawn.GetPixel(x, y));
+            printed.Save(path);
+        }
+    }
+
     static void RenderForm(Form form, string name)
     {
         // Child controls only paint once the window is shown, so it is shown far off-screen without activation.
@@ -631,7 +705,8 @@ static class SelfTests
     static bool IsBlank(Bitmap bitmap)
     {
         int y = bitmap.Height / 2;
-        for (int x = 0; x < bitmap.Width; x += 7)
+        // From inside the edges: a frameless window draws its own outline there.
+        for (int x = 2; x < bitmap.Width - 2; x += 7)
             if (bitmap.GetPixel(x, y).ToArgb() != Color.Black.ToArgb()) return false;
         return true;
     }

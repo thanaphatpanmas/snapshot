@@ -35,7 +35,6 @@ class MarkupEditorForm : ThemedForm
         canvas.Changed += delegate { isDirty = true; };
 
         Text = string.Format(Loc.T("markup.title"), Path.GetFileName(filePath));
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         KeyPreview = true;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = ComputeInitialClientSize(source.Size);
