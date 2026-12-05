@@ -201,40 +201,14 @@ class PixelateAnnotation : Annotation
 // Not drawn into the picture: the canvas shows and saves only the newest crop's bounds, so Undo restores the previous one.
 class CropAnnotation : Annotation
 {
-    const int MinimumSize = 4;
-    static readonly Color DimColor = Color.FromArgb(110, 0, 0, 0);
-
-    readonly Rectangle limit;
-
-    public CropAnnotation(Rectangle limit) : base(Color.Empty, 0)
+    public CropAnnotation(Rectangle bounds) : base(Color.Empty, 0)
     {
-        this.limit = limit;
+        Bounds = bounds;
     }
 
     public Rectangle Bounds { get; private set; }
 
-    public bool IsLargeEnough { get { return Bounds.Width >= MinimumSize && Bounds.Height >= MinimumSize; } }
-
-    public override void Drag(Point start, Point current)
-    {
-        Bounds = Rectangle.Intersect(RectangleBetween(start, current), limit);
-    }
-
     public override void Draw(Graphics graphics, Bitmap source)
     {
-    }
-
-    // Dims what the crop will remove, like the region selector; the outline stays one screen pixel wide at any zoom.
-    public void DrawPreview(Graphics graphics, Rectangle shown, float onePixel)
-    {
-        using (var outside = new Region(shown))
-        using (var dim = new SolidBrush(DimColor))
-        {
-            outside.Exclude(Bounds);
-            graphics.FillRegion(dim, outside);
-        }
-        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
-        using (var outline = new Pen(Color.White, onePixel))
-            graphics.DrawRectangle(outline, Bounds);
     }
 }

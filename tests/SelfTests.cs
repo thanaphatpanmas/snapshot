@@ -357,6 +357,18 @@ static class SelfTests
 
     static void TestCrop()
     {
+        var frame = new Rectangle(100, 100, 200, 100);
+        var handles = new Dictionary<Point, CropEdges>
+        {
+            { new Point(100, 100), CropEdges.Left | CropEdges.Top }, { new Point(200, 100), CropEdges.Top }, { new Point(300, 100), CropEdges.Right | CropEdges.Top },
+            { new Point(100, 150), CropEdges.Left }, { new Point(200, 150), CropEdges.Move }, { new Point(300, 150), CropEdges.Right },
+            { new Point(100, 200), CropEdges.Left | CropEdges.Bottom }, { new Point(200, 200), CropEdges.Bottom }, { new Point(305, 205), CropEdges.Right | CropEdges.Bottom },
+            { new Point(50, 150), CropEdges.None }
+        };
+        foreach (KeyValuePair<Point, CropEdges> handle in handles)
+            Check(CropFrame.HitTest(frame, handle.Key, 8) == handle.Value, "crop frame at " + handle.Key + " grabs " + handle.Value);
+        Check(CropFrame.Adjust(frame, CropEdges.Left, new Size(500, 0), new Rectangle(0, 0, 400, 300)).Width == CropFrame.MinimumSize, "a side cannot be dragged past the opposite side");
+
         var source = new Bitmap(200, 100);
         using (Graphics graphics = Graphics.FromImage(source))
         {
@@ -365,35 +377,56 @@ static class SelfTests
         }
         using (var canvas = new MarkupCanvas(source) { Size = new Size(400, 300) })
         {
+            // With the crop tool the canvas shows the whole 200x100 image at full size, centred at (100, 100).
             canvas.Tool = MarkupTool.Crop;
-            DragOnCanvas(canvas, new Point(150, 150), new Point(152, 152));
+            DragOnCanvas(canvas, new Point(200, 150), new Point(200, 150));
             using (Bitmap result = canvas.RenderResult())
                 Check(result.Size == new Size(200, 100), "a click with the crop tool leaves the picture whole");
 
-            // The canvas shows the 200x100 image centred at (100, 100) at full size.
-            DragOnCanvas(canvas, new Point(180, 130), new Point(260, 170));
+            DragOnCanvas(canvas, new Point(300, 150), new Point(260, 150));
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(160, 100), "dragging the right side crops from the right, got " + result.Size);
+
+            DragOnCanvas(canvas, new Point(100, 100), new Point(140, 130));
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(120, 70), "dragging the top-left corner crops from both sides, got " + result.Size);
+
+            DragOnCanvas(canvas, new Point(200, 165), new Point(180, 155));
             using (Bitmap result = canvas.RenderResult())
             {
-                Check(result.Size == new Size(80, 40), "crop keeps only the dragged area, got " + result.Size);
-                Check(NearlyEqual(result.GetPixel(10, 10), Color.White) && NearlyEqual(result.GetPixel(30, 30), Color.Blue), "crop keeps the pixels under the dragged area");
+                Check(result.Size == new Size(120, 70), "dragging inside the frame moves it without resizing");
+                Check(NearlyEqual(result.GetPixel(70, 20), Color.White) && NearlyEqual(result.GetPixel(90, 40), Color.Blue), "the moved frame keeps the pixels under it");
             }
 
-            // The cropped 80x40 view is centred at (160, 130); a second crop is relative to it and cannot grow it.
-            DragOnCanvas(canvas, new Point(100, 100), new Point(200, 150));
+            DragOnCanvas(canvas, new Point(200, 165), new Point(0, 165));
             using (Bitmap result = canvas.RenderResult())
-                Check(result.Size == new Size(40, 20), "a second crop stays inside the first, got " + result.Size);
+                Check(result.Size == new Size(120, 70), "a moved frame stops at the picture's edge");
 
+            DragOnCanvas(canvas, new Point(290, 190), new Point(230, 140));
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(60, 50), "dragging outside the frame draws a new one, got " + result.Size);
+
+            DragOnCanvas(canvas, new Point(290, 190), new Point(300, 200));
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(70, 60), "the frame can grow back out with the crop tool, got " + result.Size);
+            using (var render = new Bitmap(canvas.Width, canvas.Height))
+            {
+                canvas.DrawToBitmap(render, new Rectangle(Point.Empty, canvas.Size));
+                render.Save(Path.Combine(OutputFolder, "markup-crop.png"));
+            }
+
+            // Other tools show only the cropped 70x60 area, centred at (165, 120).
             canvas.Tool = MarkupTool.Rectangle;
             canvas.StrokeColor = Color.Red;
-            DragOnCanvas(canvas, new Point(182, 142), new Point(190, 148));
+            DragOnCanvas(canvas, new Point(167, 122), new Point(175, 130));
             using (Bitmap result = canvas.RenderResult())
                 Check(NearlyEqual(result.GetPixel(2, 2), Color.Red), "drawing after a crop lands where the cropped preview shows it");
 
             canvas.Undo();
             canvas.Undo();
             using (Bitmap result = canvas.RenderResult())
-                Check(result.Size == new Size(80, 40), "undo restores the previous crop");
-            canvas.Undo();
+                Check(result.Size == new Size(60, 50), "undo restores the previous crop");
+            for (int i = 0; i < 5; i++) canvas.Undo();
             using (Bitmap result = canvas.RenderResult())
                 Check(result.Size == new Size(200, 100), "undo removes the crop");
         }

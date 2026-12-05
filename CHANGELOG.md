@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.6.1] - 2026-12-05
+
+- Adjust a crop from any side or corner: with the crop tool, Markup shows a frame with eight handles. Drag inside the frame to move it, or outside it to draw a new one.
+
 ## [1.6.0] - 2026-12-05
 
 - Crop screenshots in Markup: pick the crop tool and drag over the part to keep. Undo brings the rest back.

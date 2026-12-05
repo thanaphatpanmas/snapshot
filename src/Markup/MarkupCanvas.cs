@@ -25,8 +25,23 @@ class MarkupCanvas : Control
     Point dragStart;
     float zoom = 1f;
     Point origin;
+    MarkupTool tool;
+    CropEdges cropDragEdges;
+    Rectangle cropDragFrame;
+    bool isCropDragging;
 
-    public MarkupTool Tool { get; set; }
+    // The crop tool shows the whole picture so the frame can grow again; the other tools show the cropped area.
+    public MarkupTool Tool
+    {
+        get { return tool; }
+        set
+        {
+            tool = value;
+            Cursor = Cursors.Cross;
+            UpdateLayout();
+            Invalidate();
+        }
+    }
     public Color StrokeColor { get; set; }
     public float StrokeWidth { get; set; }
     public Func<string> RequestText { get; set; }
@@ -91,10 +106,17 @@ class MarkupCanvas : Control
         return new Rectangle(Point.Empty, source.Size);
     }
 
+    Rectangle ShownArea()
+    {
+        return Tool == MarkupTool.Crop ? new Rectangle(Point.Empty, source.Size) : CurrentCrop();
+    }
+
     void UpdateLayout()
     {
-        Size shown = CurrentCrop().Size;
-        zoom = Math.Min(1f, Math.Min(ClientSize.Width / (float)shown.Width, ClientSize.Height / (float)shown.Height));
+        Size shown = ShownArea().Size;
+        // Room for the crop handles that sit on the picture's edges.
+        int margin = Tool == MarkupTool.Crop ? DisplayScale.Scale(12) : 0;
+        zoom = Math.Min(1f, Math.Min((ClientSize.Width - 2 * margin) / (float)shown.Width, (ClientSize.Height - 2 * margin) / (float)shown.Height));
         if (zoom <= 0) zoom = 1f;
         origin = new Point((int)((ClientSize.Width - shown.Width * zoom) / 2), (int)((ClientSize.Height - shown.Height * zoom) / 2));
     }
@@ -102,17 +124,17 @@ class MarkupCanvas : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics graphics = e.Graphics;
-        Rectangle crop = CurrentCrop();
+        Rectangle shown = ShownArea();
         graphics.TranslateTransform(origin.X, origin.Y);
         graphics.ScaleTransform(zoom, zoom);
-        graphics.TranslateTransform(-crop.X, -crop.Y);
-        graphics.SetClip(crop);
+        graphics.TranslateTransform(-shown.X, -shown.Y);
+        graphics.SetClip(shown);
         graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
         graphics.DrawImage(source, new Rectangle(0, 0, source.Width, source.Height));
         DrawAnnotations(graphics);
-        var cropInProgress = inProgress as CropAnnotation;
-        if (cropInProgress != null) cropInProgress.DrawPreview(graphics, crop, 1f / zoom);
-        else if (inProgress != null) DrawWithQuality(graphics, inProgress);
+        if (inProgress != null) DrawWithQuality(graphics, inProgress);
+        graphics.ResetClip();
+        if (Tool == MarkupTool.Crop) CropFrame.Draw(graphics, shown, isCropDragging ? cropDragFrame : CurrentCrop(), 1f / zoom);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -121,6 +143,14 @@ class MarkupCanvas : Control
         if (e.Button != MouseButtons.Left) return;
 
         dragStart = ToImagePoint(e.Location);
+        if (Tool == MarkupTool.Crop)
+        {
+            cropDragEdges = CropFrame.HitTest(CurrentCrop(), dragStart, HandleTolerance());
+            cropDragFrame = CurrentCrop();
+            isCropDragging = true;
+            Capture = true;
+            return;
+        }
         if (Tool == MarkupTool.Text)
         {
             AddText(dragStart);
@@ -133,6 +163,13 @@ class MarkupCanvas : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (isCropDragging)
+        {
+            cropDragFrame = DraggedCropFrame(ToImagePoint(e.Location));
+            Invalidate();
+            return;
+        }
+        if (Tool == MarkupTool.Crop) Cursor = CropFrame.CursorFor(CropFrame.HitTest(CurrentCrop(), ToImagePoint(e.Location), HandleTolerance()));
         if (inProgress == null) return;
         inProgress.Drag(dragStart, ToImagePoint(e.Location));
         Invalidate();
@@ -141,22 +178,49 @@ class MarkupCanvas : Control
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (isCropDragging)
+        {
+            FinishCropDrag(DraggedCropFrame(ToImagePoint(e.Location)));
+            return;
+        }
         if (inProgress == null) return;
-        Annotation finished = inProgress;
+        annotations.Add(inProgress);
         inProgress = null;
         Capture = false;
         Invalidate();
-        var crop = finished as CropAnnotation;
-        if (crop != null && !crop.IsLargeEnough) return;
-        annotations.Add(finished);
-        if (crop != null) UpdateLayout();
         RaiseChanged();
+    }
+
+    // Each finished adjustment of the frame is one undo step.
+    void FinishCropDrag(Rectangle frame)
+    {
+        isCropDragging = false;
+        Capture = false;
+        Invalidate();
+        if (frame.Width < CropFrame.MinimumSize || frame.Height < CropFrame.MinimumSize || frame == CurrentCrop()) return;
+        annotations.Add(new CropAnnotation(frame));
+        RaiseChanged();
+    }
+
+    // A press on a handle or inside the frame adjusts it; a press elsewhere draws a new frame.
+    Rectangle DraggedCropFrame(Point current)
+    {
+        var whole = new Rectangle(Point.Empty, source.Size);
+        Rectangle start = CurrentCrop();
+        if (cropDragEdges == CropEdges.None)
+            return Rectangle.Intersect(Rectangle.FromLTRB(Math.Min(dragStart.X, current.X), Math.Min(dragStart.Y, current.Y), Math.Max(dragStart.X, current.X), Math.Max(dragStart.Y, current.Y)), whole);
+        return CropFrame.Adjust(start, cropDragEdges, new Size(current.X - dragStart.X, current.Y - dragStart.Y), whole);
+    }
+
+    float HandleTolerance()
+    {
+        return DisplayScale.Scale(8) / zoom;
     }
 
     Point ToImagePoint(Point clientPoint)
     {
-        Point cropOrigin = CurrentCrop().Location;
-        return new Point((int)Math.Round((clientPoint.X - origin.X) / zoom) + cropOrigin.X, (int)Math.Round((clientPoint.Y - origin.Y) / zoom) + cropOrigin.Y);
+        Point shownOrigin = ShownArea().Location;
+        return new Point((int)Math.Round((clientPoint.X - origin.X) / zoom) + shownOrigin.X, (int)Math.Round((clientPoint.Y - origin.Y) / zoom) + shownOrigin.Y);
     }
 
     Annotation CreateAnnotation(Point start)
@@ -167,7 +231,6 @@ class MarkupCanvas : Control
             case MarkupTool.Rectangle: return new RectangleAnnotation(StrokeColor, StrokeWidth);
             case MarkupTool.Ellipse: return new EllipseAnnotation(StrokeColor, StrokeWidth);
             case MarkupTool.Blur: return new PixelateAnnotation();
-            case MarkupTool.Crop: return new CropAnnotation(CurrentCrop());
             default: return new PenAnnotation(StrokeColor, StrokeWidth, start);
         }
     }
