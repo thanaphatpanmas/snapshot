@@ -1,12 +1,12 @@
 # Snapshot
 
-macOS-style screenshots and screen recording for Windows. Press a shortcut, get a file, and a thumbnail slides into the corner. Drag it into a chat, click it to mark it up, or just let it disappear.
+Capture an area, window, or screen on Windows with a shortcut. Drag the resulting thumbnail into a chat or click it to mark up the image. Snapshot also records the screen and copies text with on-device OCR.
 
-**[⬇ Download the latest release](https://github.com/thanaphatpanmas/snapshot/releases/latest)** · [ภาษาไทย](#ภาษาไทย)
+**[⬇ Download the latest release](https://github.com/thanaphatpanmas/snapshot/releases/latest)** · [Install](#install) · [Capture shortcuts](#features) · [ภาษาไทย](#ภาษาไทย)
 
-- Free and open source (MIT)
-- One small `.exe`, no runtime to install, no administrator rights needed
-- No account, no telemetry, no network access (except updates, which only happen when you click **Check for Updates**)
+- Free and open source under the [MIT License](LICENSE)
+- Portable `.exe` runs without setup or administrator rights
+- No account or telemetry. The app contacts the network when you check for updates.
 
 ## Features
 
