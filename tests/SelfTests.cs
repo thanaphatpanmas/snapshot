@@ -44,6 +44,7 @@ static class SelfTests
         Run("Localisation", TestLocalisation);
         Run("GIF encoder", TestGifEncoder);
         Run("Annotations", TestAnnotations);
+        Run("Crop", TestCrop);
         Run("Screen capture", TestScreenCapture);
         Run("Shutter sound", TestShutterSound);
         Run("OCR", TestOcr);
@@ -351,6 +352,60 @@ static class SelfTests
             }
             canvas.Save(Path.Combine(OutputFolder, "annotations.png"));
             Check(canvas.GetPixel(60, 190).ToArgb() != Color.White.ToArgb() || canvas.GetPixel(30, 160).ToArgb() != Color.White.ToArgb(), "annotations changed the picture (see tests\\out\\annotations.png)");
+        }
+    }
+
+    static void TestCrop()
+    {
+        var source = new Bitmap(200, 100);
+        using (Graphics graphics = Graphics.FromImage(source))
+        {
+            graphics.Clear(Color.White);
+            graphics.FillRectangle(Brushes.Blue, 100, 50, 100, 50);
+        }
+        using (var canvas = new MarkupCanvas(source) { Size = new Size(400, 300) })
+        {
+            canvas.Tool = MarkupTool.Crop;
+            DragOnCanvas(canvas, new Point(150, 150), new Point(152, 152));
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(200, 100), "a click with the crop tool leaves the picture whole");
+
+            // The canvas shows the 200x100 image centred at (100, 100) at full size.
+            DragOnCanvas(canvas, new Point(180, 130), new Point(260, 170));
+            using (Bitmap result = canvas.RenderResult())
+            {
+                Check(result.Size == new Size(80, 40), "crop keeps only the dragged area, got " + result.Size);
+                Check(NearlyEqual(result.GetPixel(10, 10), Color.White) && NearlyEqual(result.GetPixel(30, 30), Color.Blue), "crop keeps the pixels under the dragged area");
+            }
+
+            // The cropped 80x40 view is centred at (160, 130); a second crop is relative to it and cannot grow it.
+            DragOnCanvas(canvas, new Point(100, 100), new Point(200, 150));
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(40, 20), "a second crop stays inside the first, got " + result.Size);
+
+            canvas.Tool = MarkupTool.Rectangle;
+            canvas.StrokeColor = Color.Red;
+            DragOnCanvas(canvas, new Point(182, 142), new Point(190, 148));
+            using (Bitmap result = canvas.RenderResult())
+                Check(NearlyEqual(result.GetPixel(2, 2), Color.Red), "drawing after a crop lands where the cropped preview shows it");
+
+            canvas.Undo();
+            canvas.Undo();
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(80, 40), "undo restores the previous crop");
+            canvas.Undo();
+            using (Bitmap result = canvas.RenderResult())
+                Check(result.Size == new Size(200, 100), "undo removes the crop");
+        }
+    }
+
+    static void DragOnCanvas(MarkupCanvas canvas, Point from, Point to)
+    {
+        foreach (string name in new[] { "OnMouseDown", "OnMouseMove", "OnMouseUp" })
+        {
+            Point at = name == "OnMouseDown" ? from : to;
+            typeof(MarkupCanvas).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(canvas, new object[] { new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0) });
         }
     }
 

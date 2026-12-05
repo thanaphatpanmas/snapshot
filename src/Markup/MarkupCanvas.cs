@@ -12,7 +12,8 @@ enum MarkupTool
     Rectangle,
     Ellipse,
     Text,
-    Blur
+    Blur,
+    Crop
 }
 
 // Shows the image scaled to fit and records annotations in image coordinates.
@@ -54,6 +55,7 @@ class MarkupCanvas : Control
     {
         if (annotations.Count == 0) return;
         annotations.RemoveAt(annotations.Count - 1);
+        UpdateLayout();
         Invalidate();
         RaiseChanged();
     }
@@ -61,9 +63,11 @@ class MarkupCanvas : Control
     // The saved picture is the original pixels plus every annotation, never the scaled preview.
     public Bitmap RenderResult()
     {
-        var result = new Bitmap(source.Width, source.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        Rectangle crop = CurrentCrop();
+        var result = new Bitmap(crop.Width, crop.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using (Graphics graphics = Graphics.FromImage(result))
         {
+            graphics.TranslateTransform(-crop.X, -crop.Y);
             graphics.DrawImage(source, new Rectangle(0, 0, source.Width, source.Height));
             DrawAnnotations(graphics);
         }
@@ -73,20 +77,42 @@ class MarkupCanvas : Control
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        zoom = Math.Min(1f, Math.Min(ClientSize.Width / (float)source.Width, ClientSize.Height / (float)source.Height));
+        UpdateLayout();
+    }
+
+    // Annotations stay in full-image coordinates; a crop only changes which part is shown and saved.
+    Rectangle CurrentCrop()
+    {
+        for (int i = annotations.Count - 1; i >= 0; i--)
+        {
+            var crop = annotations[i] as CropAnnotation;
+            if (crop != null) return crop.Bounds;
+        }
+        return new Rectangle(Point.Empty, source.Size);
+    }
+
+    void UpdateLayout()
+    {
+        Size shown = CurrentCrop().Size;
+        zoom = Math.Min(1f, Math.Min(ClientSize.Width / (float)shown.Width, ClientSize.Height / (float)shown.Height));
         if (zoom <= 0) zoom = 1f;
-        origin = new Point((int)((ClientSize.Width - source.Width * zoom) / 2), (int)((ClientSize.Height - source.Height * zoom) / 2));
+        origin = new Point((int)((ClientSize.Width - shown.Width * zoom) / 2), (int)((ClientSize.Height - shown.Height * zoom) / 2));
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics graphics = e.Graphics;
+        Rectangle crop = CurrentCrop();
         graphics.TranslateTransform(origin.X, origin.Y);
         graphics.ScaleTransform(zoom, zoom);
+        graphics.TranslateTransform(-crop.X, -crop.Y);
+        graphics.SetClip(crop);
         graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
         graphics.DrawImage(source, new Rectangle(0, 0, source.Width, source.Height));
         DrawAnnotations(graphics);
-        if (inProgress != null) DrawWithQuality(graphics, inProgress);
+        var cropInProgress = inProgress as CropAnnotation;
+        if (cropInProgress != null) cropInProgress.DrawPreview(graphics, crop, 1f / zoom);
+        else if (inProgress != null) DrawWithQuality(graphics, inProgress);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -116,16 +142,21 @@ class MarkupCanvas : Control
     {
         base.OnMouseUp(e);
         if (inProgress == null) return;
-        annotations.Add(inProgress);
+        Annotation finished = inProgress;
         inProgress = null;
         Capture = false;
         Invalidate();
+        var crop = finished as CropAnnotation;
+        if (crop != null && !crop.IsLargeEnough) return;
+        annotations.Add(finished);
+        if (crop != null) UpdateLayout();
         RaiseChanged();
     }
 
     Point ToImagePoint(Point clientPoint)
     {
-        return new Point((int)Math.Round((clientPoint.X - origin.X) / zoom), (int)Math.Round((clientPoint.Y - origin.Y) / zoom));
+        Point cropOrigin = CurrentCrop().Location;
+        return new Point((int)Math.Round((clientPoint.X - origin.X) / zoom) + cropOrigin.X, (int)Math.Round((clientPoint.Y - origin.Y) / zoom) + cropOrigin.Y);
     }
 
     Annotation CreateAnnotation(Point start)
@@ -136,6 +167,7 @@ class MarkupCanvas : Control
             case MarkupTool.Rectangle: return new RectangleAnnotation(StrokeColor, StrokeWidth);
             case MarkupTool.Ellipse: return new EllipseAnnotation(StrokeColor, StrokeWidth);
             case MarkupTool.Blur: return new PixelateAnnotation();
+            case MarkupTool.Crop: return new CropAnnotation(CurrentCrop());
             default: return new PenAnnotation(StrokeColor, StrokeWidth, start);
         }
     }

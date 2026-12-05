@@ -2,8 +2,9 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
-## Unreleased
+## [1.6.0] - 2026-12-05
 
+- Crop screenshots in Markup: pick the crop tool and drag over the part to keep. Undo brings the rest back.
 - Give open drop-downs a rounded, themed border and more space around each option.
 - Keep dialog header buttons square on hover and add space between the title and controls.
 

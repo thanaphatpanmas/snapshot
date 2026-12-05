@@ -26,7 +26,7 @@ All shortcuts can be changed in **Settings**. Left-click the tray icon for a win
 After a capture:
 
 - **Drag** the thumbnail into any app that accepts files (Explorer, chat apps, email). Windows doesn't let normal apps drag into apps running as administrator, such as an administrator terminal; turn on **Settings → Run as administrator** for that, and Windows asks for permission each time Snapshot starts
-- **Click** it to open **Markup**: pen, arrow, rectangle, ellipse, text and blur
+- **Click** it to open **Markup**: pen, arrow, rectangle, ellipse, text, blur and crop
 - **Right-click** it to Copy, Save As, Show in Folder or move it to the Recycle Bin
 
 Screenshots are saved to `Pictures\Screenshots` as PNG, JPG or BMP. The folder, file name and format can be changed in Settings. The app is available in English and Thai.

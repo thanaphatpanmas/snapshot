@@ -72,6 +72,7 @@ static class Loc
         new[] { "markup.tool.Ellipse", "Ellipse", "วงรี" },
         new[] { "markup.tool.Text", "Text", "ข้อความ" },
         new[] { "markup.tool.Blur", "Blur", "เบลอ" },
+        new[] { "markup.tool.Crop", "Crop", "ครอบตัด" },
         new[] { "markup.color", "Color", "สี" },
         new[] { "markup.thickness", "Thickness", "ความหนา" },
         new[] { "markup.moreColors", "More colours…", "สีอื่นๆ…" },

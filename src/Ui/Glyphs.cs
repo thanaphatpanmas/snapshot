@@ -26,6 +26,7 @@ static class Glyphs
     public const string Ellipse = "\uEA3A";
     public const string Text = "\uE8D2";
     public const string Pixelate = "\uE8B3";
+    public const string Crop = "\uE7A8";
     public const string Palette = "\uE790";
     public const string ChevronDown = "\uE70D";
     public const string OpenExternal = "\uE8A7";

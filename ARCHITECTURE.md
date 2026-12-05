@@ -1,6 +1,6 @@
 # Snapshot — Architecture
 
-> **Last updated:** 2026-12-04
+> **Last updated:** 2026-12-05
 
 A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or **Open Snapshot** in the tray icon's right-click menu opens Home (Capture · Recent · Settings). A left-click on the tray icon shows the captures, in a window in the centre of the screen or a menu where you click (a setting).
 
@@ -160,8 +160,8 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   │
 │   ├── Markup/                         # Editing a saved screenshot
 │   │   ├── MarkupEditorForm.cs         # Window and icon toolbar: tools, colour swatches, thickness, undo, copy, save a copy, save
-│   │   ├── MarkupCanvas.cs             # Scaled preview and mouse handling; renders the final bitmap
-│   │   ├── MarkupAnnotations.cs        # Pen, arrow, rectangle, ellipse, text, pixelate — stored in image coordinates
+│   │   ├── MarkupCanvas.cs             # Scaled preview of the cropped area and mouse handling; renders the final bitmap
+│   │   ├── MarkupAnnotations.cs        # Pen, arrow, rectangle, ellipse, text, pixelate, crop — stored in image coordinates
 │   │   └── TextPromptForm.cs           # Small dialog asking for annotation text
 │   │
 │   └── Recording/                      # Moving pictures
@@ -299,7 +299,7 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 .\build.ps1 -Test
 ```
 
-Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, when to restart as administrator and the rights on the single-instance mutex, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), the tray window (layout, close button, the app's icon, a capture closing it), Markup, the text prompt, menus (the tray's two), thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
+Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, when to restart as administrator and the rights on the single-instance mutex, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), cropping in Markup (driven through the canvas's mouse handlers, with undo), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), the tray window (layout, close button, the app's icon, a capture closing it), Markup, the text prompt, menus (the tray's two), thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
 
 Not covered automatically: hotkey presses, the administrator prompt and the restart into an elevated copy (and dragging from it into an administrator terminal), clicking through the Home window, the live drag-and-drop with the ghost image, the tray clicks and menus, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
 

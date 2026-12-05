@@ -149,6 +149,7 @@ class MarkupEditorForm : ThemedForm
             case MarkupTool.Rectangle: return Glyphs.Rectangle;
             case MarkupTool.Ellipse: return Glyphs.Ellipse;
             case MarkupTool.Text: return Glyphs.Text;
+            case MarkupTool.Crop: return Glyphs.Crop;
             default: return Glyphs.Pixelate;
         }
     }
