@@ -31,6 +31,7 @@ class SettingsPage : StackPanel
     readonly ToggleSwitch magnifierSwitch = new ToggleSwitch();
     readonly ToggleSwitch shutterSwitch = new ToggleSwitch();
     readonly ToggleSwitch clipboardSwitch = new ToggleSwitch();
+    readonly ThemedComboBox thumbnailDurationBox = new ThemedComboBox();
     readonly ThemedComboBox delayBox = new ThemedComboBox();
     readonly ThemedComboBox recordFormatBox = new ThemedComboBox();
     readonly NumberBox framesPerSecondBox = new NumberBox { Minimum = 1, Maximum = 30 };
@@ -116,6 +117,12 @@ class SettingsPage : StackPanel
         AddSwitchCard(Glyphs.Zoom, "settings.magnifier", Loc.T("settings.magnifierHint"), magnifierSwitch);
         AddSwitchCard(Glyphs.Volume, "settings.shutter", null, shutterSwitch);
         AddSwitchCard(Glyphs.Copy, "settings.clipboard", null, clipboardSwitch);
+
+        foreach (int seconds in AppSettings.ThumbnailDurationChoices)
+            thumbnailDurationBox.Items.Add(seconds == 0 ? Loc.T("settings.thumbnailUntilDismissed") : string.Format(Loc.T("menu.timer.seconds"), seconds));
+        thumbnailDurationBox.AccessibleName = Loc.T("settings.thumbnailDuration");
+        AddCard(Glyphs.Picture, "settings.thumbnailDuration", null, Sized(thumbnailDurationBox, NarrowEditor));
+        thumbnailDurationBox.SelectedIndexChanged += delegate { Apply(); };
 
         foreach (int seconds in delayValues)
             delayBox.Items.Add(seconds == 0 ? Loc.T("menu.timer.off") : string.Format(Loc.T("menu.timer.seconds"), seconds));
@@ -213,6 +220,7 @@ class SettingsPage : StackPanel
         magnifierSwitch.Checked = working.ShowMagnifier;
         shutterSwitch.Checked = working.PlayShutterSound;
         clipboardSwitch.Checked = working.CopyToClipboard;
+        thumbnailDurationBox.SelectedIndex = Array.IndexOf(AppSettings.ThumbnailDurationChoices, working.ThumbnailSeconds);
         delayBox.SelectedIndex = delayValues.IndexOf(working.DelaySeconds);
 
         foreach (CaptureAction action in AppSettings.AllActions)
@@ -288,6 +296,7 @@ class SettingsPage : StackPanel
         working.ShowMagnifier = magnifierSwitch.Checked;
         working.PlayShutterSound = shutterSwitch.Checked;
         working.CopyToClipboard = clipboardSwitch.Checked;
+        working.ThumbnailSeconds = AppSettings.ThumbnailDurationChoices[thumbnailDurationBox.SelectedIndex];
         working.DelaySeconds = delayValues[delayBox.SelectedIndex];
         foreach (CaptureAction action in AppSettings.AllActions)
             working.SetHotkey(action, hotkeyBoxes[action].Hotkey);

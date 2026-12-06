@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [1.7.0] - 2026-12-06
+
+- Choose how long screenshot previews stay in the bottom-right corner, or keep them visible until dismissed.
+- Copy the file path from a capture's right-click menu to paste it into a terminal.
+- Dragging a thumbnail offers the quoted file path as text so terminals can insert it directly.
+- Reduce memory churn during screen recording by reusing capture and encoding buffers.
+- Match the background of settings switches to the card under the pointer.
+
 ## [1.6.1] - 2026-12-05
 
 - Adjust a crop from any side or corner: with the crop tool, Markup shows a frame with eight handles. Drag inside the frame to move it, or outside it to draw a new one.

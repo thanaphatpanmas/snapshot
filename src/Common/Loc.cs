@@ -64,6 +64,7 @@ static class Loc
         new[] { "thumb.saveAs", "Save As…", "บันทึกเป็น…" },
         new[] { "thumb.delete", "Move to Recycle Bin", "ย้ายไปถังขยะ" },
         new[] { "thumb.dismiss", "Dismiss", "ปิด" },
+        new[] { "thumb.copyPath", "Copy file path", "คัดลอกพาธไฟล์" },
 
         new[] { "markup.title", "Markup — {0}", "แก้ไขรูป — {0}" },
         new[] { "markup.tool.Pen", "Pen", "ปากกา" },
@@ -123,7 +124,9 @@ static class Loc
         new[] { "settings.magnifier", "Magnifier", "แว่นขยาย" },
         new[] { "settings.magnifierHint", "Shows the pixels and colour under the pointer while selecting; press C to copy the colour", "แสดงพิกเซลและค่าสีใต้เมาส์ตอนเลือกพื้นที่ กด C เพื่อคัดลอกสี" },
         new[] { "settings.shutter", "Play shutter sound", "เล่นเสียงชัตเตอร์" },
-        new[] { "settings.clipboard", "Also copy to clipboard", "คัดลอกไปยัง clipboard ด้วย" },
+        new[] { "settings.clipboard", "Also copy to clipboard", "คัดลอกรูปไปยังคลิปบอร์ดด้วย" },
+        new[] { "settings.thumbnailDuration", "Screenshot preview duration", "ระยะเวลาแสดงภาพตัวอย่าง" },
+        new[] { "settings.thumbnailUntilDismissed", "Until dismissed", "จนกว่าจะปิด" },
         new[] { "settings.timer", "Timer delay", "หน่วงเวลาก่อนจับภาพ" },
         new[] { "settings.hotkeysHint", "Click a box, then press the new shortcut (it needs Ctrl, Alt or Shift).", "คลิกที่ช่อง แล้วกดปุ่มลัดใหม่ (ต้องมี Ctrl, Alt หรือ Shift ร่วมด้วย)" },
         new[] { "settings.hotkeysReset", "Reset", "คืนค่าเริ่มต้น" },

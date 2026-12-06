@@ -10,7 +10,6 @@ class ThumbnailForm : NonActivatingPopupForm
     const int MaxHeight = 160;
     const int ContentPadding = 4;
     const int CornerRadius = 8;
-    const int DismissDelayMilliseconds = 6000;
     const int AnimationIntervalMilliseconds = 15;
     const double AnimationEasing = 0.3;
 
@@ -18,7 +17,7 @@ class ThumbnailForm : NonActivatingPopupForm
     readonly bool isRecording;
     readonly AppSettings settings;
     readonly Bitmap thumbnail;
-    readonly Timer dismissTimer = new Timer { Interval = DismissDelayMilliseconds };
+    readonly Timer dismissTimer;
     readonly Timer animationTimer = new Timer { Interval = AnimationIntervalMilliseconds };
     readonly int padding;
     ContextMenuStrip contextMenu;
@@ -41,10 +40,15 @@ class ThumbnailForm : NonActivatingPopupForm
         Cursor = Theme.HandCursor;
         ClientSize = new Size(thumbnail.Width + 2 * padding, thumbnail.Height + 2 * padding);
 
-        dismissTimer.Tick += delegate { Close(); };
+        int dismissAfterSeconds = isRecording ? AppSettings.DefaultThumbnailSeconds : settings.ThumbnailSeconds;
+        if (dismissAfterSeconds > 0)
+        {
+            dismissTimer = new Timer { Interval = dismissAfterSeconds * 1000 };
+            dismissTimer.Tick += delegate { Close(); };
+        }
         animationTimer.Tick += delegate { StepAnimation(); };
-        MouseEnter += delegate { dismissTimer.Stop(); };
-        MouseLeave += delegate { if (!isMenuOpen) dismissTimer.Start(); };
+        MouseEnter += delegate { SetDismissTimerEnabled(false); };
+        MouseLeave += delegate { if (!isMenuOpen) SetDismissTimerEnabled(true); };
     }
 
     // Slides toward the target each tick, so new thumbnails glide in and older ones shift over smoothly.
@@ -68,7 +72,12 @@ class ThumbnailForm : NonActivatingPopupForm
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        dismissTimer.Start();
+        SetDismissTimerEnabled(true);
+    }
+
+    void SetDismissTimerEnabled(bool enabled)
+    {
+        if (dismissTimer != null) dismissTimer.Enabled = enabled;
     }
 
     protected override void Dispose(bool disposing)
@@ -76,7 +85,7 @@ class ThumbnailForm : NonActivatingPopupForm
         if (disposing)
         {
             thumbnail.Dispose();
-            dismissTimer.Dispose();
+            if (dismissTimer != null) dismissTimer.Dispose();
             animationTimer.Dispose();
             if (contextMenu != null) contextMenu.Dispose();
         }
@@ -121,11 +130,11 @@ class ThumbnailForm : NonActivatingPopupForm
         if (Math.Abs(e.X - mouseDownPoint.X) < dragSize.Width && Math.Abs(e.Y - mouseDownPoint.Y) < dragSize.Height) return;
 
         isLeftButtonDown = false;
-        dismissTimer.Stop();
+        SetDismissTimerEnabled(false);
         if (DragThumbnailOut() == DragDropEffects.None)
         {
             Opacity = 1;
-            dismissTimer.Start();
+            SetDismissTimerEnabled(true);
             return;
         }
         Close();
@@ -174,7 +183,7 @@ class ThumbnailForm : NonActivatingPopupForm
             Opacity = 0;
             try
             {
-                return DoDragDrop(new DataObject(DataFormats.FileDrop, new[] { filePath }), DragDropEffects.Copy);
+                return DoDragDrop(CaptureFileActions.CreateDragData(filePath), DragDropEffects.Copy);
             }
             finally
             {
@@ -185,7 +194,7 @@ class ThumbnailForm : NonActivatingPopupForm
 
     void ShowContextMenu(Point location)
     {
-        dismissTimer.Stop();
+        SetDismissTimerEnabled(false);
         isMenuOpen = true;
         if (contextMenu != null) contextMenu.Dispose();
 
@@ -194,7 +203,7 @@ class ThumbnailForm : NonActivatingPopupForm
         contextMenu.Closed += delegate
         {
             isMenuOpen = false;
-            if (!IsDisposed && !ClientRectangle.Contains(PointToClient(Cursor.Position))) dismissTimer.Start();
+            if (!IsDisposed && !ClientRectangle.Contains(PointToClient(Cursor.Position))) SetDismissTimerEnabled(true);
         };
         contextMenu.Show(this, location);
     }

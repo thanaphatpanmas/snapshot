@@ -29,6 +29,8 @@ enum RecordingFormat
 
 class AppSettings
 {
+    public const int DefaultThumbnailSeconds = 6;
+    public static readonly int[] ThumbnailDurationChoices = { 3, DefaultThumbnailSeconds, 10, 15, 30, 60, 0 };
     public static readonly CaptureAction[] AllActions = (CaptureAction[])Enum.GetValues(typeof(CaptureAction));
 
     Dictionary<CaptureAction, Hotkey> hotkeys = new Dictionary<CaptureAction, Hotkey>();
@@ -38,6 +40,7 @@ class AppSettings
     public ImageFileFormat Format { get; set; }
     public int JpegQuality { get; set; }
     public bool CopyToClipboard { get; set; }
+    public int ThumbnailSeconds { get; set; }
     public bool PlayShutterSound { get; set; }
     public bool IncludeCursor { get; set; }
     public bool ShowMagnifier { get; set; }
@@ -59,6 +62,7 @@ class AppSettings
             FileNameTemplate = "Screenshot {date} at {time}",
             Format = ImageFileFormat.Png,
             JpegQuality = 90,
+            ThumbnailSeconds = DefaultThumbnailSeconds,
             PlayShutterSound = true,
             Language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "th" ? "th" : "en",
             RecordFormat = RecordingFormat.Gif,
@@ -146,6 +150,7 @@ static class SettingsStore
             "Format=" + settings.Format,
             "JpegQuality=" + settings.JpegQuality,
             "CopyToClipboard=" + settings.CopyToClipboard,
+            "ThumbnailSeconds=" + settings.ThumbnailSeconds,
             "PlayShutterSound=" + settings.PlayShutterSound,
             "IncludeCursor=" + settings.IncludeCursor,
             "ShowMagnifier=" + settings.ShowMagnifier,
@@ -180,6 +185,7 @@ static class SettingsStore
             case "Format": settings.Format = ParseEnum(value, settings.Format); break;
             case "JpegQuality": if (int.TryParse(value, out number)) settings.JpegQuality = Clamp(number, 1, 100); break;
             case "CopyToClipboard": if (bool.TryParse(value, out flag)) settings.CopyToClipboard = flag; break;
+            case "ThumbnailSeconds": if (int.TryParse(value, out number) && Array.IndexOf(AppSettings.ThumbnailDurationChoices, number) >= 0) settings.ThumbnailSeconds = number; break;
             case "PlayShutterSound": if (bool.TryParse(value, out flag)) settings.PlayShutterSound = flag; break;
             case "IncludeCursor": if (bool.TryParse(value, out flag)) settings.IncludeCursor = flag; break;
             case "ShowMagnifier": if (bool.TryParse(value, out flag)) settings.ShowMagnifier = flag; break;

@@ -15,14 +15,15 @@ class FfmpegEncoder : IFrameEncoder
     readonly int width;
     readonly int height;
     readonly int framesPerSecond;
+    readonly byte[] pixels;
     long framesWritten;
-    byte[] lastFrame;
 
     public FfmpegEncoder(string ffmpegPath, string outputPath, int width, int height, int framesPerSecond)
     {
         this.width = width;
         this.height = height;
         this.framesPerSecond = framesPerSecond;
+        pixels = new byte[width * height * 4];
 
         string arguments = string.Format(
             "-y -loglevel error -f rawvideo -pix_fmt bgra -video_size {0}x{1} -framerate {2} -i - -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p \"{3}\"",
@@ -54,21 +55,20 @@ class FfmpegEncoder : IFrameEncoder
     // Duplicates the frame to cover any gap, so the video keeps real-time speed even when capture falls behind.
     public void AddFrame(Bitmap frame, TimeSpan timestamp)
     {
-        byte[] pixels = CopyPixels(frame);
+        CopyPixels(frame);
         long framesDue = (long)(timestamp.TotalSeconds * framesPerSecond) + 1;
-        WriteUntil(pixels, framesDue);
-        lastFrame = pixels;
+        WriteUntil(framesDue);
     }
 
     public void Finish(TimeSpan endTimestamp)
     {
-        if (lastFrame != null) WriteUntil(lastFrame, (long)(endTimestamp.TotalSeconds * framesPerSecond) + 1);
+        if (framesWritten > 0) WriteUntil((long)(endTimestamp.TotalSeconds * framesPerSecond) + 1);
         input.Dispose();
         process.WaitForExit(FinishTimeoutMilliseconds);
         process.Dispose();
     }
 
-    void WriteUntil(byte[] pixels, long frameCount)
+    void WriteUntil(long frameCount)
     {
         while (framesWritten < frameCount)
         {
@@ -77,10 +77,9 @@ class FfmpegEncoder : IFrameEncoder
         }
     }
 
-    byte[] CopyPixels(Bitmap frame)
+    void CopyPixels(Bitmap frame)
     {
         BitmapData data = frame.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        var pixels = new byte[width * height * 4];
         try
         {
             Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
@@ -89,6 +88,5 @@ class FfmpegEncoder : IFrameEncoder
         {
             frame.UnlockBits(data);
         }
-        return pixels;
     }
 }

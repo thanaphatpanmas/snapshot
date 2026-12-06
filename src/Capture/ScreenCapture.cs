@@ -7,12 +7,23 @@ static class ScreenCapture
     public static Bitmap CopyArea(Rectangle area, bool includeCursor)
     {
         var bitmap = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppArgb);
-        using (Graphics graphics = Graphics.FromImage(bitmap))
+        try
         {
-            graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
-            if (includeCursor) DrawCursor(graphics, area);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+                CopyInto(graphics, area, includeCursor);
+            return bitmap;
         }
-        return bitmap;
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+    }
+
+    public static void CopyInto(Graphics graphics, Rectangle area, bool includeCursor)
+    {
+        graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+        if (includeCursor) DrawCursor(graphics, area);
     }
 
     // CopyFromScreen never contains the mouse pointer, so it is painted on afterwards.

@@ -20,6 +20,7 @@ static class CaptureFileActions
         bool isRecording = IsRecording(path);
         ContextMenuStrip menu = ThemedMenu.Create();
         ThemedMenu.AddItem(menu.Items, Loc.T("thumb.copy"), Glyphs.Copy, delegate { Copy(path); });
+        ThemedMenu.AddItem(menu.Items, Loc.T("thumb.copyPath"), Glyphs.Copy, delegate { ClipboardHelper.SetText(QuotedPath(path)); });
         ThemedMenu.AddItem(menu.Items, Loc.T("thumb.open"), Glyphs.OpenExternal, delegate { Open(path); });
         if (!isRecording)
             ThemedMenu.AddItem(menu.Items, Loc.T("thumb.edit"), Glyphs.Pen, delegate { OpenMarkup(path, settings); onClosing(); });
@@ -28,6 +29,18 @@ static class CaptureFileActions
         menu.Items.Add(new ToolStripSeparator());
         ThemedMenu.AddItem(menu.Items, Loc.T("thumb.delete"), Glyphs.Delete, delegate { if (MoveToRecycleBin(path)) onClosing(); });
         return menu;
+    }
+
+    public static DataObject CreateDragData(string path)
+    {
+        var data = new DataObject(DataFormats.FileDrop, new[] { path });
+        data.SetText(QuotedPath(path));
+        return data;
+    }
+
+    static string QuotedPath(string path)
+    {
+        return "\"" + path + "\"";
     }
 
     public static void Copy(string path)

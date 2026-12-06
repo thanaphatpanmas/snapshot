@@ -1,6 +1,6 @@
 # Shared code
 
-> **Last updated:** 2026-12-04
+> **Last updated:** 2026-12-05
 
 Display Control and Snapshot are built on the same base: the same compiler, window chrome, controls, display scaling, update flow and design rules. This document lists which files the two repositories share and how a change to one of them reaches the other. The file is itself shared and must be identical in both repositories.
 
@@ -18,6 +18,7 @@ A file in this list is byte-for-byte the same in both repositories. A change to 
 | `LICENSE` | License |
 | `.github/workflows/ci.yml` | Self-tests and build on every push |
 | `src/Common/DisplayScale.cs` | Live DPI factor of the display a window opens on |
+| `src/Common/Elevation.cs` | Windows administrator consent and single-instance permissions |
 | `src/Tray/UpdateChecker.cs` | Reads the latest GitHub release |
 | `src/Tray/UpdateInstaller.cs` | Downloads the installer, checks SHA256SUMS and runs it in update mode |
 | `src/Ui/Theme.cs` | Light/dark and App theme, palette, type ramp, window chrome, rounded drawing |

@@ -40,9 +40,13 @@ static class SelfTests
 
         Run("Hotkey parsing", TestHotkeys);
         Run("Settings file", TestSettingsStore);
+        Run("Screenshot preview duration", TestThumbnailDuration);
+        Run("Capture file menu", TestCaptureFileMenu);
+        Run("Capture file drag", TestCaptureFileDrag);
         Run("Output files", TestOutputFiles);
         Run("Localisation", TestLocalisation);
         Run("GIF encoder", TestGifEncoder);
+        Run("Recording frame reuse", TestRecordingFrameReuse);
         Run("Annotations", TestAnnotations);
         Run("Crop", TestCrop);
         Run("Screen capture", TestScreenCapture);
@@ -138,6 +142,7 @@ static class SelfTests
             settings.Format = ImageFileFormat.Jpg;
             settings.JpegQuality = 70;
             settings.CopyToClipboard = true;
+            settings.ThumbnailSeconds = 0;
             settings.PlayShutterSound = false;
             settings.IncludeCursor = true;
             settings.ShowMagnifier = true;
@@ -156,6 +161,7 @@ static class SelfTests
             Check(loaded.SaveFolder == settings.SaveFolder, "keeps a path containing '='");
             Check(loaded.FileNameTemplate == "Snap {date}" && loaded.Format == ImageFileFormat.Jpg && loaded.JpegQuality == 70, "round-trips template, format, quality");
             Check(loaded.CopyToClipboard && !loaded.PlayShutterSound && loaded.IncludeCursor && loaded.ShowMagnifier && loaded.DelaySeconds == 5, "round-trips flags and delay");
+            Check(loaded.ThumbnailSeconds == 0, "round-trips a screenshot preview without a timeout");
             Check(!AppSettings.CreateDefault().ShowMagnifier && !AppSettings.CreateDefault().IncludeCursor, "magnifier and cursor are off by default");
             Check(loaded.Language == "th" && loaded.RecordFormat == RecordingFormat.Mp4 && loaded.RecordFramesPerSecond == 20 && loaded.RecordMaxSeconds == 90, "round-trips language and recording options");
             Check(AppSettings.CreateDefault().Theme == ThemeChoice.System && loaded.Theme == ThemeChoice.Dark, "the theme follows Windows by default and round-trips");
@@ -166,12 +172,19 @@ static class SelfTests
             File.WriteAllLines(path, new[] { "JpegQuality=999", "DelaySeconds=abc", "Hotkey.Region=nonsense", "Language=fr", "garbage line", "Format=Gif", "RecordFramesPerSecond=0", "Theme=5", "LeftClick=Banana" });
             AppSettings defaults = AppSettings.CreateDefault();
             AppSettings repaired = SettingsStore.Load(path);
+            Check(repaired.ThumbnailSeconds == 6 && !repaired.CopyToClipboard, "older settings keep the six-second preview and automatic copy off by default");
             Check(repaired.JpegQuality == 100, "clamps an out-of-range number");
             Check(repaired.DelaySeconds == defaults.DelaySeconds && repaired.Language == defaults.Language && repaired.Format == defaults.Format, "ignores unparsable values");
             Check(repaired.GetHotkey(CaptureAction.Region).Equals(defaults.GetHotkey(CaptureAction.Region)), "ignores an invalid hotkey");
             Check(repaired.RecordFramesPerSecond == 1, "clamps frames per second to at least 1");
             Check(repaired.Theme == defaults.Theme && repaired.LeftClick == defaults.LeftClick, "ignores a theme or left-click choice that isn't one of the choices");
             Check(SettingsStore.Load(path + ".missing").SaveFolder == defaults.SaveFolder, "a missing file yields defaults");
+
+            File.WriteAllLines(path, new[] { "ThumbnailSeconds=30", "CopyToClipboard=False" });
+            loaded = SettingsStore.Load(path);
+            Check(loaded.ThumbnailSeconds == 30 && !loaded.CopyToClipboard, "loads a timed preview and leaves automatic copy off");
+            File.WriteAllLines(path, new[] { "ThumbnailSeconds=-1", "ThumbnailSeconds=2147483647", "ThumbnailSeconds=abc" });
+            Check(SettingsStore.Load(path).ThumbnailSeconds == 6, "invalid preview durations leave the default in place");
 
             AppSettings copy = settings.Clone();
             copy.SetHotkey(CaptureAction.Region, new Hotkey(HotkeyModifiers.Shift, Keys.F1));
@@ -184,6 +197,55 @@ static class SelfTests
         {
             File.Delete(path);
         }
+    }
+
+    static void TestThumbnailDuration()
+    {
+        AppSettings settings = AppSettings.CreateDefault();
+        AppSettings applied = null;
+        using (var page = new SettingsPage(settings, value => applied = value, editing => { }, enabled => true, delegate { }))
+        {
+            var picker = page.Controls.OfType<SettingCard>().SelectMany(card => card.Controls.OfType<ThemedComboBox>())
+                .Single(box => box.AccessibleName == Loc.T("settings.thumbnailDuration"));
+            Check((string)picker.SelectedItem == string.Format(Loc.T("menu.timer.seconds"), 6), "settings display the default duration");
+            picker.SelectedItem = Loc.T("settings.thumbnailUntilDismissed");
+            Check(applied != null && applied.ThumbnailSeconds == 0, "selecting Until dismissed applies the persistent option");
+        }
+
+        var timerField = typeof(ThumbnailForm).GetField("dismissTimer", BindingFlags.NonPublic | BindingFlags.Instance);
+        using (var image = new Bitmap(24, 24))
+        {
+            settings.ThumbnailSeconds = 10;
+            using (var preview = new ThumbnailForm("capture.png", image, false, settings))
+                Check(((Timer)timerField.GetValue(preview)).Interval == 10000, "a timed screenshot uses the selected duration");
+            settings.ThumbnailSeconds = 0;
+            using (var preview = new ThumbnailForm("capture.png", image, false, settings))
+                Check(timerField.GetValue(preview) == null, "a persistent screenshot has no dismiss timer");
+            using (var preview = new ThumbnailForm("recording.gif", image, true, settings))
+                Check(((Timer)timerField.GetValue(preview)).Interval == 6000, "a recording preview keeps its six-second timeout");
+        }
+    }
+
+    static void TestCaptureFileMenu()
+    {
+        AppSettings settings = AppSettings.CreateDefault();
+        foreach (string path in new[] { "capture.png", "recording.gif" })
+        {
+            using (ContextMenuStrip menu = CaptureFileActions.BuildMenu(path, settings, delegate { }))
+            {
+                string[] labels = menu.Items.OfType<ToolStripMenuItem>().Select(item => item.Text).ToArray();
+                Check(labels.Contains(Loc.T("thumb.copy")) && labels.Contains(Loc.T("thumb.copyPath")),
+                    "the capture menu offers both Copy and Copy file path for " + path);
+            }
+        }
+    }
+
+    static void TestCaptureFileDrag()
+    {
+        const string path = @"C:\Temp\ภาพ ตัวอย่าง.png";
+        DataObject data = CaptureFileActions.CreateDragData(path);
+        Check(data.GetFileDropList().Cast<string>().SequenceEqual(new[] { path }), "a drag offers the original file to file targets");
+        Check(data.GetText(TextDataFormat.UnicodeText) == "\"" + path + "\"", "a drag offers the quoted Unicode path to text targets");
     }
 
     static void TestOutputFiles()
@@ -282,6 +344,43 @@ static class SelfTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    sealed class RecordingProbe : IFrameEncoder
+    {
+        readonly ScreenRecorder recorder;
+        public Bitmap Frame;
+        public bool Reused = true;
+        public int FrameCount;
+        public bool Finished;
+
+        public RecordingProbe(ScreenRecorder recorder) { this.recorder = recorder; }
+
+        public void AddFrame(Bitmap frame, TimeSpan timestamp)
+        {
+            if (FrameCount == 0) Frame = frame;
+            else Reused &= ReferenceEquals(Frame, frame);
+            if (++FrameCount == 3) recorder.Stop();
+        }
+
+        public void Finish(TimeSpan timestamp) { Finished = true; }
+    }
+
+    static void TestRecordingFrameReuse()
+    {
+        var recorder = new ScreenRecorder();
+        var probe = new RecordingProbe(recorder);
+        var settings = AppSettings.CreateDefault();
+        settings.RecordFramesPerSecond = 15;
+        var result = new RecordingResult();
+        typeof(ScreenRecorder).GetMethod("Capture", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(
+            recorder, new object[] { new Rectangle(Screen.PrimaryScreen.Bounds.Location, new Size(32, 32)), settings, probe, result });
+        using (result.FirstFrame)
+        {
+            Check(probe.FrameCount == 3 && probe.Finished && probe.Reused, "three recording frames reuse one capture bitmap and finish the encoder");
+            Check(result.FirstFrame != null && !ReferenceEquals(result.FirstFrame, probe.Frame) && result.FirstFrame.Width == 32,
+                "the preview remains available after the reusable frame is disposed");
         }
     }
 

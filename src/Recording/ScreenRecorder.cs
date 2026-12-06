@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Threading;
 
@@ -98,18 +99,20 @@ class ScreenRecorder
         Stopwatch clock = Stopwatch.StartNew();
         TimeSpan nextFrameAt = TimeSpan.Zero;
 
-        while (!IsStopRequested() && clock.Elapsed < maxDuration)
+        using (var frame = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb))
+        using (Graphics graphics = Graphics.FromImage(frame))
         {
-            TimeSpan wait = nextFrameAt - clock.Elapsed;
-            if (wait > TimeSpan.Zero) Thread.Sleep(wait);
-
-            using (Bitmap frame = ScreenCapture.CopyArea(region, settings.IncludeCursor))
+            while (!IsStopRequested() && clock.Elapsed < maxDuration)
             {
+                TimeSpan wait = nextFrameAt - clock.Elapsed;
+                if (wait > TimeSpan.Zero) Thread.Sleep(wait);
+
+                ScreenCapture.CopyInto(graphics, region, settings.IncludeCursor);
                 if (result.FirstFrame == null) result.FirstFrame = (Bitmap)frame.Clone();
                 encoder.AddFrame(frame, clock.Elapsed);
+                nextFrameAt += frameInterval;
+                if (nextFrameAt < clock.Elapsed) nextFrameAt = clock.Elapsed; // skip missed frames instead of bursting to catch up
             }
-            nextFrameAt += frameInterval;
-            if (nextFrameAt < clock.Elapsed) nextFrameAt = clock.Elapsed; // skip missed frames instead of bursting to catch up
         }
         encoder.Finish(clock.Elapsed);
     }

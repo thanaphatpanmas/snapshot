@@ -26,8 +26,9 @@ class GifEncoder : IFrameEncoder
     readonly Stream output;
     readonly int width;
     readonly int height;
+    readonly byte[] scanline;
     byte[] previousIndices;
-    byte[] pendingPixels;
+    byte[] currentIndices;
     Rectangle pendingBounds;
     TimeSpan pendingStart;
 
@@ -36,37 +37,41 @@ class GifEncoder : IFrameEncoder
         this.output = output;
         this.width = width;
         this.height = height;
+        scanline = new byte[width * 4];
+        previousIndices = new byte[width * height];
+        currentIndices = new byte[width * height];
         WriteHeader();
     }
 
     public void AddFrame(Bitmap frame, TimeSpan timestamp)
     {
-        byte[] indices = Quantize(frame);
-        if (previousIndices == null)
+        Quantize(frame);
+        if (pendingBounds.IsEmpty)
         {
-            SetPending(indices, new Rectangle(0, 0, width, height), timestamp);
+            SetPending(new Rectangle(0, 0, width, height), timestamp);
             return;
         }
 
-        Rectangle changed = FindChangedBounds(previousIndices, indices);
+        Rectangle changed = FindChangedBounds(previousIndices, currentIndices);
         if (changed.IsEmpty) return;
 
         WritePendingFrame(timestamp - pendingStart);
-        SetPending(indices, changed, timestamp);
+        SetPending(changed, timestamp);
     }
 
     public void Finish(TimeSpan endTimestamp)
     {
-        if (pendingPixels != null) WritePendingFrame(endTimestamp - pendingStart);
+        if (!pendingBounds.IsEmpty) WritePendingFrame(endTimestamp - pendingStart);
         output.WriteByte(0x3B);
         output.Dispose();
     }
 
-    void SetPending(byte[] indices, Rectangle bounds, TimeSpan timestamp)
+    void SetPending(Rectangle bounds, TimeSpan timestamp)
     {
-        previousIndices = indices;
+        byte[] scratch = previousIndices;
+        previousIndices = currentIndices;
+        currentIndices = scratch;
         pendingBounds = bounds;
-        pendingPixels = ExtractRectangle(indices, bounds);
         pendingStart = timestamp;
     }
 
@@ -114,12 +119,12 @@ class GifEncoder : IFrameEncoder
         output.WriteByte(0x00);
 
         output.WriteByte(8);
-        WriteCompressed(pendingPixels);
+        WriteCompressed();
         output.WriteByte(0);
     }
 
     // Standard GIF LZW; the code size grows when the next free code reaches 2^size and the table resets at 4096.
-    void WriteCompressed(byte[] pixels)
+    void WriteCompressed()
     {
         var codes = new CodeWriter(output);
         var table = new Dictionary<int, int>();
@@ -127,10 +132,12 @@ class GifEncoder : IFrameEncoder
         int codeSize = 9;
 
         codes.Write(ClearCode, codeSize);
-        int prefix = pixels[0];
-        for (int index = 1; index < pixels.Length; index++)
+        int prefix = previousIndices[pendingBounds.Top * width + pendingBounds.Left];
+        for (int y = pendingBounds.Top; y < pendingBounds.Bottom; y++)
+        for (int x = pendingBounds.Left + (y == pendingBounds.Top ? 1 : 0); x < pendingBounds.Right; x++)
         {
-            int key = (prefix << 8) | pixels[index];
+            byte pixel = previousIndices[y * width + x];
+            int key = (prefix << 8) | pixel;
             int existingCode;
             if (table.TryGetValue(key, out existingCode))
             {
@@ -151,7 +158,7 @@ class GifEncoder : IFrameEncoder
                 nextCode = FirstFreeCode;
                 codeSize = 9;
             }
-            prefix = pixels[index];
+            prefix = pixel;
         }
 
         codes.Write(prefix, codeSize);
@@ -160,28 +167,29 @@ class GifEncoder : IFrameEncoder
         codes.Flush();
     }
 
-    byte[] Quantize(Bitmap frame)
+    void Quantize(Bitmap frame)
     {
         BitmapData data = frame.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        var bgra = new byte[width * height * 4];
         try
         {
-            Marshal.Copy(data.Scan0, bgra, 0, bgra.Length);
+            for (int y = 0; y < height; y++)
+            {
+                Marshal.Copy(IntPtr.Add(data.Scan0, y * data.Stride), scanline, 0, scanline.Length);
+                int rowStart = y * width;
+                for (int x = 0; x < width; x++)
+                {
+                    int offset = x * 4;
+                    currentIndices[rowStart + x] = (byte)(RedIndexByValue[scanline[offset + 2]] * GreenLevels * BlueLevels
+                        + GreenIndexByValue[scanline[offset + 1]] * BlueLevels
+                        + BlueIndexByValue[scanline[offset]]);
+                }
+            }
         }
         finally
         {
             frame.UnlockBits(data);
         }
 
-        var indices = new byte[width * height];
-        for (int pixel = 0; pixel < indices.Length; pixel++)
-        {
-            int offset = pixel * 4;
-            indices[pixel] = (byte)(RedIndexByValue[bgra[offset + 2]] * GreenLevels * BlueLevels
-                + GreenIndexByValue[bgra[offset + 1]] * BlueLevels
-                + BlueIndexByValue[bgra[offset]]);
-        }
-        return indices;
     }
 
     Rectangle FindChangedBounds(byte[] previous, byte[] current)
@@ -200,14 +208,6 @@ class GifEncoder : IFrameEncoder
             }
         }
         return maxX < 0 ? Rectangle.Empty : Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1);
-    }
-
-    byte[] ExtractRectangle(byte[] indices, Rectangle bounds)
-    {
-        var pixels = new byte[bounds.Width * bounds.Height];
-        for (int row = 0; row < bounds.Height; row++)
-            Buffer.BlockCopy(indices, (bounds.Y + row) * width + bounds.X, pixels, row * bounds.Width, bounds.Width);
-        return pixels;
     }
 
     static byte[] BuildIndexTable(int levels)

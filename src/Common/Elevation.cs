@@ -6,8 +6,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Windows.Forms;
 
-// "Run as administrator": Windows refuses drags from a normal app into one running as administrator,
-// so Snapshot can restart itself elevated to drop captures into an administrator terminal.
+// Uses Windows consent for elevation and lets a normal launch signal the elevated tray app.
 static class Elevation
 {
     // Marks a copy started by another copy: it waits for that one to quit and never restarts itself again.
@@ -42,9 +41,16 @@ static class Elevation
     // Shows the administrator prompt; returns false if it was declined.
     public static bool TryStartElevated(string arguments)
     {
+        return TryStartElevated(new ProcessStartInfo(Application.ExecutablePath, arguments));
+    }
+
+    public static bool TryStartElevated(ProcessStartInfo start)
+    {
+        start.UseShellExecute = true;
+        start.Verb = "runas";
         try
         {
-            using (Process.Start(new ProcessStartInfo(Application.ExecutablePath, arguments) { UseShellExecute = true, Verb = "runas" })) { }
+            using (Process.Start(start)) { }
             return true;
         }
         catch (Win32Exception error)

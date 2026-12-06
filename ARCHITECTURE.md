@@ -1,6 +1,6 @@
 # Snapshot — Architecture
 
-> **Last updated:** 2026-12-05
+> **Last updated:** 2026-12-06
 
 A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or **Open Snapshot** in the tray icon's right-click menu opens Home (Capture · Recent · Settings). A left-click on the tray icon shows the captures, in a window in the centre of the screen or a menu where you click (a setting).
 
@@ -22,14 +22,14 @@ A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, 
 
 All hotkeys are changeable in Home → Settings. While selecting an area: `Space` toggles window mode and `Esc` cancels. The magnifier that follows the pointer and shows its pixel colour (`C` copies the colour) is **off by default**; enable it in Home → Settings → Capture.
 
-After a capture: the file is saved, optionally copied to the clipboard, a shutter sound plays, and a thumbnail slides in. Thumbnails stack (newest at the bottom) and each dismisses itself after 6 seconds unless the mouse is over it.
+After a capture: the file is saved, a shutter sound plays, and a thumbnail slides in. **Also copy to clipboard** in Home → Settings → Capture copies the screenshot image after saving and is off by default. **Screenshot preview duration** in the same section offers 3, 6 (default), 10, 15, 30 or 60 seconds, or **Until dismissed**. The duration applies to new screenshots. Recording previews dismiss after 6 seconds. A timed preview stays open while hovered. Thumbnails stack with the newest at the bottom and the stack closes the oldest when a sixth appears.
 
 | Thumbnail action | Result |
 | --- | --- |
-| Drag it | The image follows the cursor; dropping hands the file to the target (copy). Dropping somewhere that refuses it snaps the thumbnail back |
+| Drag it | The image follows the cursor. The drag offers the file for copying and its quoted Windows path as text for targets such as terminals. Dropping somewhere that refuses it snaps the thumbnail back |
 | Click (screenshot) | Opens the Markup editor |
 | Click (recording) | Opens the file in the default viewer |
-| Right-click | Copy · Open · Markup · Show in Folder · Save As · Move to Recycle Bin · Dismiss |
+| Right-click | Copy · Copy file path · Open · Markup · Show in Folder · Save As · Move to Recycle Bin · Dismiss. **Copy file path** puts the quoted path on the clipboard for pasting into a terminal. |
 
 ## Notification area
 
@@ -223,7 +223,8 @@ Where the tool reads, writes or registers anything once it is running. This is t
 %APPDATA%\
 └── Snapshot\
     ├── settings.ini                    # Key=Value lines: save folder, file name template, format, JPEG quality, clipboard/sound/cursor/magnifier flags,
-                                        # timer delay, language, theme, run as administrator, recording options, left click (LeftClick=Dialog|Menu),
+                                        # screenshot preview duration (ThumbnailSeconds=0 for Until dismissed), timer delay, language, theme,
+                                        # run as administrator, recording options, left click (LeftClick=Dialog|Menu),
                                         # one Hotkey.<Action> line per action.
                                         # Created the first time a setting changes; unreadable lines fall back to defaults
     ├── recent.txt                      # Paths of the last 30 captures, newest first (Home → Recent); rewritten on each capture or delete;
@@ -291,8 +292,14 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 - **Thumbnails, the editor and other windows use the current scale**: that of the display Home last opened on (or the primary display), not each one's own display. Only Home is rebuilt when it moves to a display with another scale. Thumbnails always appear on the primary screen.
 - Requires Windows 10 1703 or later (per-monitor v2 DPI awareness, declared in `assets/Snapshot.manifest`).
 - **Unhandled errors** on the UI thread are logged and shown, and the app keeps running; errors on other threads are logged and shown before the process ends.
-- **Run as administrator** (Settings, off by default): Windows refuses drags from a normal app into one running as administrator (UIPI), so turning it on restarts Snapshot through the administrator prompt; every later start (sign-in, Start menu, after an update) shows the prompt and hands over to an elevated copy started with `--restart`, which never restarts again. Declining the prompt turns the setting back off, or at start-up keeps the normal copy running. Turning it off takes effect at the next start, since an elevated app cannot start itself un-elevated. While elevated, apps that are not elevated may refuse drags, and if a different administrator account approves the prompt, the elevated copy uses that account's settings and folders.
+- **Run as administrator** (Settings, off by default): Windows refuses drags from a normal app into one running as administrator (UIPI), so turning it on restarts Snapshot through the administrator prompt; every later start (sign-in, Start menu, after an update) shows the prompt and hands over to an elevated copy started with `--restart`, which never restarts again. Declining the prompt turns the setting back off, or at start-up keeps the normal copy running. Turning it off takes effect at the next start, since an elevated app cannot start itself un-elevated. While elevated, apps that are not elevated may refuse drags, and if a different administrator account approves the prompt, the elevated copy uses that account's settings and folders. Windows Terminal can refuse drops while elevated even when Snapshot is also elevated. Use **Copy file path** and paste the path into the terminal in that case.
 - **Not code-signed yet**, so SmartScreen warns on first download; see RELEASING.md for signing options.
+
+## Performance
+
+Recording captures and encodes on a worker. The worker reuses a capture bitmap. GIF keeps two indexed frames and a BGRA scanline and writes changed rectangles directly from the indexed frame. MP4 reuses its byte buffer while piping frames to ffmpeg. Recording memory depends on the capture dimensions and stays bounded with recording duration.
+
+Measure the time to show the region selector separately from recording. For recordings, record format, dimensions, target and actual frame rate, duration, and memory during capture. Measure ffmpeg separately for MP4.
 
 ## Testing
 
@@ -302,7 +309,7 @@ Installed with the installer: **Settings → Apps → Installed apps → Snapsho
 
 Runs `tests/SelfTests.cs` without touching the mouse or keyboard and without opening visible windows: hotkey parsing, settings round-trip and repair, file naming and encoders, language-key coverage, release-tag parsing for the update check, when to restart as administrator and the rights on the single-instance mutex, the GIF encoder (decoded back with GDI+ and compared pixel by pixel), cropping in Markup (the frame's eight handles, and the canvas's mouse handlers with undo), OCR on rendered text, the recent-captures cap, theme/accent parsing, and rendering of every Home page (English and Thai, light and dark, Settings scrolled screen by screen), the tray window (layout, close button, the app's icon, a capture closing it), Markup, the text prompt, menus (the tray's two), thumbnails and the selector overlay to `tests/out/*.png` for visual inspection (forms are shown far off-screen without activation and captured with PrintWindow).
 
-Not covered automatically: hotkey presses, the administrator prompt and the restart into an elevated copy (and dragging from it into an administrator terminal), clicking through the Home window, the live drag-and-drop with the ghost image, the tray clicks and menus, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
+Not covered automatically: hotkey presses, the administrator prompt and the restart into an elevated copy, clicking through the Home window, the live drag-and-drop with the ghost image, pasting into a terminal, the tray clicks and menus, real recording sessions, the live update request (exercised by hand against a real release: download + checksum, and the installer's update mode with UAC) and the installer — try these by hand after a change. CI runs the same self-tests on `windows-latest` for every push.
 
 ## Build
 

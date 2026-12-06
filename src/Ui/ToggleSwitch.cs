@@ -48,12 +48,19 @@ class ToggleSwitch : CheckBox
 
         Color trackFill = Checked ? (isHovered ? Theme.Blend(Theme.Accent, Theme.Card, 0.1) : Theme.Accent) : (isHovered ? Theme.ControlHover : Theme.Input);
         Color trackBorder = Checked ? trackFill : Theme.SecondaryText;
+        Color knobColor = Checked ? Theme.OnAccent : Theme.SecondaryText;
+        if (!Enabled)
+        {
+            trackFill = Checked ? Theme.Blend(Theme.Accent, Theme.Card, 0.7) : Theme.Input;
+            trackBorder = Theme.DisabledText;
+            knobColor = Theme.DisabledText;
+        }
         Theme.FillRounded(graphics, track, trackHeight / 2f, trackFill, trackBorder);
 
         float knobSize = trackHeight * (isHovered ? 0.6f : 0.5f);
         float knobX = Checked ? track.Right - trackHeight / 2f - knobSize / 2f : track.Left + trackHeight / 2f - knobSize / 2f;
         float knobY = track.Top + (trackHeight - knobSize) / 2f;
-        using (var knob = new SolidBrush(Checked ? Theme.OnAccent : Theme.SecondaryText))
+        using (var knob = new SolidBrush(knobColor))
             graphics.FillEllipse(knob, knobX, knobY, knobSize, knobSize);
 
         var labelBounds = new Rectangle(track.Left - DisplayScale.Scale(LabelGap) - labelWidth, 0, labelWidth, Height);

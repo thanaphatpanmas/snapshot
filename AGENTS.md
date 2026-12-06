@@ -1,6 +1,6 @@
 # Agent Instructions
 
-> **Last updated:** 2026-12-03
+> **Last updated:** 2026-12-05
 
 Snapshot is a screenshot and screen-recording tool for Windows, living in the notification area: press a hotkey, get a file and a thumbnail. A WinForms app in C# 5 on .NET Framework 4.x, compiled by the `csc.exe` that ships with Windows; there is no package manager and nothing to install. Run commands from the repository root in PowerShell.
 
@@ -36,6 +36,7 @@ These documents define the target standard. Existing code does not override a re
 
 ## Before changing code
 
+- For changes that affect responsiveness or RAM, read [Performance](ARCHITECTURE.md#performance) and time the affected action before and after on the same workload. Check idle CPU separately. Report elapsed time and, where relevant, CPU time, private bytes and working set, with the test machine or input and any gaps.
 - Read the relevant sections of [ARCHITECTURE.md](ARCHITECTURE.md) before changing structure, and its [Directory placement patterns](ARCHITECTURE.md#directory-placement-patterns) before adding a file. Dependencies flow one way, as that section shows.
 - Before changing any file listed in [docs/shared-code.md](docs/shared-code.md), follow its procedure: the same change goes into Display Control in the same task, and both test suites run. When a pattern both apps share (tray menu, update check and install, installer, settings rows) changes here, make the same change in Display Control or say why not.
 - Before changing UI, read [DESIGN.md](DESIGN.md). Sizes are written in 96-DPI pixels through `DisplayScale`, fonts come from `Theme`, and controls come from `src/Ui/`; do not create fonts or colours in a feature.
