@@ -20,7 +20,7 @@
 - [Features](../ARCHITECTURE.md#features-and-defaults): คีย์ลัดจับภาพ การตั้งเวลาปิดภาพตัวอย่างหรือค้างไว้จนกว่าจะปิด การคัดลอกรูปเข้าคลิปบอร์ด Markup อัดหน้าจอ Recent และการอัปเดตในแอป
 - [Notification area](../ARCHITECTURE.md#notification-area): คลิกซ้ายเปิดการจับภาพ ตั้งเวลา และโฟลเดอร์ภาพ (ไม่มีคำสั่งของแอป) เป็นหน้าต่างกลางหน้าจอ `TrayDialog` (ค่าเริ่มต้น) หรือเมนูตรงจุดที่คลิก (เลือกในหน้าตั้งค่า เรียกตัวเปิดเมนูของ `NotifyIcon` ผ่าน reflection) คลิกขวาเปิดเมนูแอป: Open Snapshot, Settings, Check for Updates, Exit เหมือน Script Tray เมนูทั้งสองสร้างรายการใหม่ตาม scale ของจอที่เมาส์อยู่เมื่อ scale เปลี่ยนไป (`ThemedMenu.FitToScale`)
 - [Data flow](../ARCHITECTURE.md#data-flow): ลำดับตั้งแต่กด hotkey จนได้ไฟล์และภาพตัวอย่างที่ลากไปวางได้ รวมถึงการอัดหน้าจอ
-- [Directory placement patterns](../ARCHITECTURE.md#directory-placement-patterns): ผังไฟล์ทั้งหมด ทิศทาง dependency และที่วางไฟล์ใหม่
+- [Directory placement patterns](../ARCHITECTURE.md#directory-placement-patterns): ผังไฟล์ทั้งหมด ทิศทาง dependency และที่วางไฟล์ใหม่ ([README preview](preview.png), [quick interaction](quick-use.png))
 - [Runtime footprint](../ARCHITECTURE.md#runtime-footprint) และ [Uninstall](../ARCHITECTURE.md#uninstall): ไฟล์ registry และ mutex ที่แอปใช้ ติดตั้งที่ `C:\Program Files` เป็นค่าเริ่มต้น และสิ่งที่ถูกลบตอนถอนการติดตั้ง
 - [Decisions and limits](../ARCHITECTURE.md#decisions-and-limits): เหตุผลของการตัดสินใจหลักและข้อจำกัดที่รู้อยู่ รวมโหมด Run as administrator ที่เปิดแอปใหม่ผ่านหน้าขอสิทธิ์ เพื่อให้ลากภาพไปใส่แอปที่รันแบบผู้ดูแลระบบได้
 - [Performance](../ARCHITECTURE.md#performance) การอัดหน้าจอใช้บัฟเฟอร์เดิมซ้ำตามขนาดพื้นที่ที่อัด ควรวัดเวลาเปิดตัวเลือกพื้นที่แยกจาก CPU, RAM และเฟรมเรตขณะอัด

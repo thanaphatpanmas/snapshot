@@ -4,6 +4,10 @@ Capture an area, window, or screen on Windows with a shortcut. Drag the resultin
 
 **[⬇ Download the latest release](https://github.com/thanaphatpanmas/snapshot/releases/latest)** · [Install](#install) · [Capture shortcuts](#features) · [ภาษาไทย](#ภาษาไทย)
 
+![Snapshot capture shortcuts and markup editor with an example screenshot.](docs/preview.png)
+
+![Snapshot thumbnail at the bottom-right of the desktop with a dashed path showing it being dragged into a chat attachment area.](docs/quick-use.png)
+
 - Free and open source under the [MIT License](LICENSE)
 - Portable `.exe` runs without setup or administrator rights
 - No account or telemetry. The app contacts the network when you check for updates.

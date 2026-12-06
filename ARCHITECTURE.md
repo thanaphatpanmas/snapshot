@@ -190,6 +190,8 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │
 ├── build.ps1                           # Compiles src/**/*.cs → Snapshot.exe (or tests → SelfTests.exe with -Test; -Output to build elsewhere)
 ├── docs/
+│   ├── preview.png                     # App screenshot shown in the README
+│   ├── quick-use.png                   # Quick interaction illustrated in the README
 │   ├── overview.md                     # Thai summary of AGENTS.md and ARCHITECTURE.md; not a source of truth
 │   └── shared-code.md                  # Files shared with Display Control and how a change reaches both (identical in both repositories)
 │
