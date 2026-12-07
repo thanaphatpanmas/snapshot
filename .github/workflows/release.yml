@@ -6,13 +6,17 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  package:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check the tag matches AppInfo.Version
         id: version
@@ -62,8 +66,28 @@ jobs:
           $notes = $lines[($start + 1)..($end - 1)] + '' + '**SHA256**' + '```' + (Get-Content dist\SHA256SUMS.txt) + '```'
           $notes | Set-Content release-notes.md -Encoding utf8
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: |
+            dist/*
+            release-notes.md
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: package
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: published
+
       - name: Publish GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --title "Snapshot ${{ steps.version.outputs.version }}" --notes-file release-notes.md
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem published/dist -File).FullName --verify-tag --title "Snapshot ${{ needs.package.outputs.version }}" --notes-file published/release-notes.md

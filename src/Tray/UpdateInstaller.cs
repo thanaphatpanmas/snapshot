@@ -29,19 +29,29 @@ static class UpdateInstaller
     // Blocking; call it off the UI thread. Returns the verified installer path; throws when the download is incomplete or doesn't match.
     public static string Download(UpdateChecker.Release release)
     {
-        string folder = Path.Combine(Path.GetTempPath(), AppInfo.Name + "-Update");
-        Directory.CreateDirectory(folder);
-        string path = Path.Combine(folder, release.InstallerName);
-
         string expected = ExpectedHash(DownloadText(release.ChecksumsUrl), release.InstallerName);
         if (expected == null) throw new InvalidDataException(Loc.T("update.noChecksum"));
-        DownloadFile(release.InstallerUrl, path);
-        if (!string.Equals(Sha256Of(path), expected, StringComparison.OrdinalIgnoreCase))
+        string folder = Path.Combine(Path.GetTempPath(), AppInfo.Name + "-Update", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, release.InstallerName);
+        try
         {
-            File.Delete(path);
-            throw new InvalidDataException(Loc.T("update.badChecksum"));
+            DownloadFile(release.InstallerUrl, path);
+            if (!string.Equals(Sha256Of(path), expected, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(Loc.T("update.badChecksum"));
+            return path;
         }
-        return path;
+        catch
+        {
+            try
+            {
+                File.Delete(path);
+                Directory.Delete(folder);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     // Blocking; call it off the UI thread. Starts the installer and returns false (the app keeps running) if the administrator
@@ -108,7 +118,7 @@ static class UpdateInstaller
 
     static HttpWebResponse Get(string url)
     {
-        if (!url.StartsWith(UpdateChecker.DownloadUrlPrefix, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Unexpected download location");
+        if (!url.StartsWith(UpdateChecker.DownloadUrlPrefix, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Loc.T("update.invalidDownload"));
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var request = (HttpWebRequest)WebRequest.Create(url);
         request.UserAgent = AppInfo.Name + "-Update";
@@ -120,7 +130,7 @@ static class UpdateInstaller
         if (response.ResponseUri.Scheme != Uri.UriSchemeHttps)
         {
             response.Dispose();
-            throw new InvalidDataException("Insecure download location");
+            throw new InvalidDataException(Loc.T("update.invalidDownload"));
         }
         return response;
     }
@@ -140,7 +150,7 @@ static class UpdateInstaller
     {
         using (HttpWebResponse response = Get(url))
         using (Stream source = response.GetResponseStream())
-        using (var target = new FileStream(path, FileMode.Create, FileAccess.Write))
+        using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
         {
             var buffer = new byte[81920];
             long total = 0;
@@ -148,7 +158,7 @@ static class UpdateInstaller
             while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
             {
                 total += read;
-                if (total > MaxInstallerBytes) throw new InvalidDataException("Download is larger than expected");
+                if (total > MaxInstallerBytes) throw new InvalidDataException(Loc.T("update.invalidDownload"));
                 target.Write(buffer, 0, read);
             }
         }

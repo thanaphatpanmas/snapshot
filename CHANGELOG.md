@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/). The release workflow copies the section for the tagged version into the GitHub release notes.
 
+## [Unreleased]
+
+- Keep the previous settings file if saving is interrupted or Windows cannot replace it.
+- Give each installer download its own temporary folder and remove partial downloads on failure.
+
 ## [1.7.0] - 2026-12-06
 
 - Choose how long screenshot previews stay in the bottom-right corner, or keep them visible until dismissed.

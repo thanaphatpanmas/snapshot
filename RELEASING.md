@@ -17,6 +17,8 @@
    - `Snapshot.exe`: portable
    - `Snapshot-1.1.0-portable.zip`: portable with LICENSE and README
    - `SHA256SUMS.txt`
+   The package job builds and checks the artifacts with read access, then passes them to the publish job.
+
 6. Update winget (below). The in-app **Check for Updates** finds the new release automatically.
 
 To build the installer locally, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`) and run `ISCC installer\Snapshot.iss`. The output goes to `dist\`.

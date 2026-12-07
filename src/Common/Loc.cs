@@ -42,6 +42,7 @@ static class Loc
         new[] { "update.cancelled", "The update was cancelled. Snapshot is still running.", "ยกเลิกการอัปเดตแล้ว Snapshot ยังทำงานอยู่" },
         new[] { "update.noChecksum", "The release has no checksum for its installer, so it wasn't installed.", "ไฟล์ release ไม่มีค่า checksum ของตัวติดตั้ง จึงไม่ได้ติดตั้ง" },
         new[] { "update.badChecksum", "The download didn't match its checksum, so it wasn't installed.", "ไฟล์ที่ดาวน์โหลดไม่ตรงกับค่า checksum จึงไม่ได้ติดตั้ง" },
+        new[] { "update.invalidDownload", "The installer download was invalid.", "ไฟล์ตัวติดตั้งที่ดาวน์โหลดไม่ถูกต้อง" },
         new[] { "crash.recovered", "Something unexpected went wrong: {0}\n\nSnapshot will keep running. Details were saved to:\n{1}\n\nPlease report it at {2}", "เกิดข้อผิดพลาดที่ไม่คาดคิด: {0}\n\nSnapshot ยังทำงานต่อได้ รายละเอียดถูกบันทึกไว้ที่:\n{1}\n\nช่วยแจ้งปัญหาได้ที่ {2}" },
         new[] { "crash.fatal", "Snapshot has to close: {0}\n\nDetails were saved to:\n{1}\n\nPlease report it at {2}", "Snapshot ต้องปิดตัวลง: {0}\n\nรายละเอียดถูกบันทึกไว้ที่:\n{1}\n\nช่วยแจ้งปัญหาได้ที่ {2}" },
         new[] { "recording.failed", "Recording failed", "บันทึกหน้าจอไม่สำเร็จ" },

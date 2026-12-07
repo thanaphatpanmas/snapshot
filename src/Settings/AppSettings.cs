@@ -142,7 +142,6 @@ static class SettingsStore
 
     public static void Save(AppSettings settings, string filePath)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath));
         var lines = new List<string>
         {
             "SaveFolder=" + settings.SaveFolder,
@@ -165,7 +164,7 @@ static class SettingsStore
         };
         foreach (CaptureAction action in AppSettings.AllActions)
             lines.Add(HotkeyPrefix + action + "=" + settings.GetHotkey(action));
-        File.WriteAllLines(filePath, lines.ToArray());
+        AtomicSettingsFile.Write(filePath, lines);
     }
 
     static void Apply(AppSettings settings, string key, string value)

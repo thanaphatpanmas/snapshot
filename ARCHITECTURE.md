@@ -1,6 +1,6 @@
 # Snapshot — Architecture
 
-> **Last updated:** 2026-12-06
+> **Last updated:** 2026-12-07
 
 A macOS-style screenshot and screen-recording tool for Windows: press a hotkey, get a file, and a draggable thumbnail slides into the bottom-right corner of the screen. The app lives in the notification area. A manual launch or **Open Snapshot** in the tray icon's right-click menu opens Home (Capture · Recent · Settings). A left-click on the tray icon shows the captures, in a window in the centre of the screen or a menu where you click (a setting).
 
@@ -93,6 +93,7 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   ├── AssemblyInfo.cs                 # Exe version/product details shown in Explorer; version comes from AppInfo.Version
 │   │
 │   ├── Common/                         # Shared building blocks with no feature logic of their own
+│   │   ├── AtomicSettingsFile.cs       # Stages each settings write beside the destination before replacing it
 │   │   ├── AppInfo.cs                  # App name (mutex, registry value, AppData folder), version, repository URL, settings and crash-log paths — the one place to rename or version the app
 │   │   ├── NativeMethods.cs            # All user32/gdi32/dwmapi P/Invoke declarations
 │   │   ├── Elevation.cs                # "Run as administrator": elevated check, restart through the administrator prompt (--restart), rights on the single-instance objects
@@ -193,10 +194,10 @@ The screen is frozen **before** the selector appears, so the saved image never c
 │   ├── preview.png                     # App screenshot shown in the README
 │   ├── quick-use.png                   # Quick interaction illustrated in the README
 │   ├── overview.md                     # Thai summary of AGENTS.md and ARCHITECTURE.md; not a source of truth
-│   └── shared-code.md                  # Files shared with Display Control and how a change reaches both (identical in both repositories)
+│   └── shared-code.md                  # File ownership and parity across the three apps
 │
 ├── scripts/
-│   └── check-shared.ps1                # Fails when a shared file differs from the sibling repository (identical in both repositories)
+│   └── check-shared.ps1                # Checks shared file contents across the three apps
 │
 ├── README.md · CHANGELOG.md · PRIVACY.md · RELEASING.md · LICENSE
 ├── AGENTS.md                           # Agent workflow, required reads and verification; CLAUDE.md imports it
@@ -209,6 +210,8 @@ The screen is frozen **before** the selector appears, so the saved image never c
 **Adding a feature:** put it in the folder that owns its responsibility; create a new folder only when two or more files would share a responsibility no existing folder owns. Anything used by two or more feature folders moves to `Common/`. Every user-visible string goes through `Loc.T` and must exist in both languages (the self-test scans the source and fails otherwise).
 
 ## Runtime footprint
+
+Settings writes use a temporary `settings.ini.<id>.tmp` file beside the destination. The previous settings stay readable if replacement fails. A process stopped during the write can leave its staging file.
 
 Where the tool reads, writes or registers anything once it is running. This is the complete list.
 
@@ -273,7 +276,7 @@ Windows session/
 | Windows services | OCR uses the on-device Windows OCR engine (no network); needs an OCR language installed in Windows |
 | Network | Only when the user clicks **Check for Updates**: one HTTPS GET to `api.github.com/repos/thanaphatpanmas/snapshot/releases/latest`. If an installed copy accepts the update, it downloads `SHA256SUMS.txt` and the installer from this repository's release (redirected to GitHub's download host over HTTPS) and runs it with `/UPDATE=1`; a portable copy opens the release page instead |
 
-**Not used:** background network access, telemetry. The only temp file is the downloaded installer in `%TEMP%\Snapshot-Update\` (deleted if its checksum doesn't match).
+**Not used:** background network access, telemetry. Installer downloads use one folder per attempt below %TEMP%\Snapshot-Update and remove partial or mismatched downloads when possible.
 
 ## Uninstall
 

@@ -1,65 +1,59 @@
 # Shared code
 
-> **Last updated:** 2026-12-05
+> **Last updated:** 2026-12-07
 
-Display Control and Snapshot are built on the same base: the same compiler, window chrome, controls, display scaling, update flow and design rules. This document lists which files the two repositories share and how a change to one of them reaches the other. The file is itself shared and must be identical in both repositories.
+Snapshot, Display Control and Script Tray share parts of their WinForms implementation. Use the [Windows boilerplate](../../boilerplates/windows/README.md) for new Windows apps. These three apps share the files listed here while keeping their own releases.
 
-The repositories are expected side by side: `..\display-control` and `..\snapshot`.
+Check out all three repositories side by side. Git line endings may differ.
 
-## Files that must be identical
+## Files shared by all three apps
 
-A file in this list is byte-for-byte the same in both repositories. A change to one copy is copied to the other in the same task.
-
-| File | What it carries |
+| File | Responsibility |
 | --- | --- |
 | `DESIGN.md` | Visual design rules |
-| `docs/shared-code.md` | This document |
-| `scripts/check-shared.ps1` | The check that this list is still true |
+| `docs/shared-code.md` | Shared file list and workflow |
+| `scripts/check-shared.ps1` | Local parity check |
 | `LICENSE` | License |
-| `.github/workflows/ci.yml` | Self-tests and build on every push |
-| `src/Common/DisplayScale.cs` | Live DPI factor of the display a window opens on |
-| `src/Common/Elevation.cs` | Windows administrator consent and single-instance permissions |
-| `src/Tray/UpdateChecker.cs` | Reads the latest GitHub release |
-| `src/Tray/UpdateInstaller.cs` | Downloads the installer, checks SHA256SUMS and runs it in update mode |
-| `src/Ui/Theme.cs` | Light/dark and App theme, palette, type ramp, window chrome, rounded drawing |
-| `src/Ui/ThemedForm.cs` | Base window, the exe's icon and the display-scale change event |
+| `.github/workflows/ci.yml` | Self-tests and build |
+| `src/Common/AtomicSettingsFile.cs` | Stage settings and publish them together |
+| `src/Common/DisplayScale.cs` | Live DPI factor for the display a window opens on |
+| `src/Tray/UpdateChecker.cs` | Read the latest GitHub release |
+| `src/Tray/UpdateInstaller.cs` | Download, verify and run the installer |
+| `src/Ui/Theme.cs` | Light and dark themes, palette, typography and window chrome |
+| `src/Ui/ThemedForm.cs` | Form icon and display-scale change event |
 | `src/Ui/ThemedButton.cs` | Standard, accent and subtle buttons |
 | `src/Ui/ThemedComboBox.cs` | Themed drop-down list |
 | `src/Ui/ThemedMenu.cs` | Themed context menu with icon glyphs |
 | `src/Ui/ToggleSwitch.cs` | On/off switch |
 | `src/Ui/InputFrame.cs` | Text-field frame |
-| `src/Ui/NumberBox.cs` | Digits-only box with a range |
 | `src/Ui/StackPanel.cs` | Scrolling page column |
-| `src/Ui/SettingCard.cs` | One settings row |
+| `src/Ui/SettingCard.cs` | Settings row |
 | `src/Ui/TextLabels.cs` | Page title, section header and note labels |
 | `src/Ui/WrappingLabel.cs` | Label that grows to fit wrapped text |
 
+## Files shared by Snapshot and Display Control
+
+| File | Responsibility |
+| --- | --- |
+| `src/Common/Elevation.cs` | Windows consent and single-instance permissions |
+| `src/Ui/NumberBox.cs` | Digits-only box with a range |
+
+Script Tray's elevation helper also returns the launched process for its script runner. Keep common fixes aligned when changing it.
+
 ## Files that follow the same pattern but differ
 
-These files do the same job in both apps and keep the same shape, but carry app-specific values. When the pattern changes in one app, make the same change in the other by hand.
-
-| File | Why it differs |
+| File | App-specific responsibility |
 | --- | --- |
-| `src/Common/AppInfo.cs` | App name, version, repository URL, installer file prefix |
-| `src/Common/Loc.cs` | Each app's own strings; the shared keys (`settings.*`, `update.*`, `menu.*`) keep the same wording |
-| `src/Common/NativeMethods.cs` | Each app declares only the Windows calls it uses |
-| `src/Ui/Glyphs.cs` | Each app names only the icons it uses |
-| `src/Program.cs` | Display Control starts hidden with `--background`; Snapshot with `--startup` |
-| `src/Settings/AppSettings.cs`, `src/Settings/SettingsPage.cs` | Each app's own settings; the App theme, language and startup rows behave the same |
-| `src/Tray/TrayApplicationContext.cs`, `src/Tray/TrayIcons.cs` | Each app's tray menu and icon; the update check and install flow is the same |
-| `src/Settings/StartupRegistration.cs` | Same Run value; Snapshot also refreshes an outdated value |
-| `installer/*.iss` | App name, id and startup argument; install location, update mode and old-copy removal are the same |
-| `build.ps1`, `.github/workflows/release.yml`, `assets/*` | Exe name and referenced assemblies |
-| `ARCHITECTURE.md`, `AGENTS.md`, `README.md`, `RELEASING.md`, `PRIVACY.md`, `CHANGELOG.md` | Each app's own documents, with matching sections |
-
-Files that exist in only one repository (for example Display Control's `Monitors/` or Snapshot's `Capture/`) belong to that app. When the second app needs one of them, copy it unchanged and add it to the identical list above.
+| `src/Common/AppInfo.cs`, `src/Common/Loc.cs` | Product and release identity, English and Thai strings |
+| `src/Common/NativeMethods.cs`, `src/Ui/Glyphs.cs` | The native calls and icons the app uses |
+| `src/Program.cs`, `src/Settings/StartupRegistration.cs` | Launch arguments, single-instance signal and startup registration |
+| `src/Settings/AppSettings.cs`, `src/Settings/SettingsPage.cs` | Settings fields and their controls |
+| `src/Tray/TrayApplicationContext.cs`, `src/Tray/TrayIcons.cs` | Tray commands and icons |
+| `installer/*.iss`, `build.ps1`, `.github/workflows/release.yml`, `assets/*` | Targets, install identities, dependencies and release files |
 
 ## Changing a shared file
 
-1. Make the change in the repository you are working in.
-2. Copy the file to the sibling repository.
-3. Run `.\build.ps1 -Test` in both repositories.
-4. Run `.\scripts\check-shared.ps1`. It compares every file in the identical list with the sibling repository and fails on any difference.
-5. Commit both repositories. Each app's `CHANGELOG.md` lists the change when users can see it.
-
-Never fix a shared file in one repository only: that is how the two apps drift apart.
+1. Apply the shared change to each listed app and put user-visible changes in its CHANGELOG.md.
+2. Run `.\build.ps1 -Test` in every affected app.
+3. Run `.\scripts\check-shared.ps1` from any of the three repository roots. To supply a nonstandard checkout location, pass its path with -Snapshot, -DisplayControl or -ScriptTray.
+4. When committing, keep the shared change aligned across the affected repositories.
